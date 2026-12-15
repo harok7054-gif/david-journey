@@ -1,0 +1,205 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {Journey,danceCue,giftAt,spearAt,waves,questions} from "../engine.js";
+import {rig,danceRig} from "../character.js";
+import {valid,actions,baseline,rightRaised,unpack} from "../pose.js";
+import {PlayerLock} from "../tracking.js";
+
+function person(x=.35,hand=-1,color=.2){
+  const body=[[0,.18],[0,.2],[0,.2],[0,.2],[0,.2],[-.07,.34],[.07,.34],
+    [-.1,.48],[.1,.48],[-.11,.61],[.11,.61],[-.04,.6],[.04,.6],
+    [-.05,.76],[.05,.76],[-.07,.91],[.07,.91]];
+  const j=body.map(([dx,y])=>({x:x+dx,y,c:.95}));
+  if(hand===0 || hand===2)j[9].y=.12;
+  if(hand===1 || hand===2)j[10].y=.12;
+  return {j,center:{x,y:.6},colors:Array(15).fill(color)};
+}
+function enrolled(){
+  const tracker=new PlayerLock();
+  for(let t=0;t<=3000;t+=100)tracker.update([person(.35,1),person(.50,-1,.85)],t);
+  assert.equal(tracker.locked,true);
+  return tracker;
+}
+function tick(g,seconds,input={hand:-1},j=rig(1,0,null)){
+  for(let n=0;n<Math.round(seconds*60);n++)g.tick(1/60,input,j);
+}
+
+test("Right hand alone selects the off-centre volunteer, never the crowd by default",()=>{
+  const t=new PlayerLock();
+  for(const hand of [-1,0,2])assert.equal(t.update([person(.4,hand)],0).phase,"search");
+  assert.equal(t.update([person(.4,1),person(.7,1)],100).phase,"multiple");
+  for(let ms=200;ms<3200;ms+=100)assert.equal(t.update([person(.5),person(.8,1)],ms).phase,"holding");
+  const locked=t.update([person(.5),person(.8,1)],3200);
+  assert.equal(locked.person.center.x,.8);
+  assert.equal(locked.phase,"locked");
+  const raw=person(.4,1).j.map(p=>[(1-p.x)*640,80+p.y*480,p.c]);
+  assert.equal(rightRaised(unpack({joints:raw,h:400},{px:0,py:80,w:640,h:480}).j),true);
+});
+
+test("Interrupted frames, hand changes and a substitute never share the three seconds",()=>{
+  const t=new PlayerLock();
+  for(let ms=0;ms<2400;ms+=100)t.update([person(.4,1)],ms);
+  assert.equal(t.update([person(.4,1)],3120).progress,0);
+  assert.equal(t.update([person(.4,0)],3220).progress,0);
+  t.update([person(.4,1)],3320);
+  assert.equal(t.update([person(.4,1,.84)],3420).progress,0);
+  assert.equal(t.update([person(.7,1,.84)],3520).progress,0);
+});
+
+test("Track the same person across changes of order, crossings, disappearance and re-entry",()=>{
+  const t=enrolled();
+  for(let n=1;n<=6;n++){
+    const me=person(.35+n*.035,0);
+    const crowd=person(.56-n*.035,1,.87);
+    const r=t.update(n%2?[crowd,me]:[me,crowd],3000+100*n);
+    assert.equal(r.person,me);
+  }
+  const stranger=person(.56,1,.85);
+  for(let m=3700;m<=5400;m+=100)assert.notEqual(t.update([stranger],m).phase,"locked");
+  assert.equal(t.update([person(.56)],5500).phase,"confirm");
+  for(let m=5600;m<=6500;m+=100)t.update([person(.56,1)],m);
+  assert.equal(t.update([person(.56)],6600).phase,"locked");
+  assert.equal(t.update([person(.56),person(.565)],6700).phase,"confirm");
+});
+
+test("At most two weak secondary joints, seated fallback and sensitivity",()=>{
+  const {j}=person();
+  const base=baseline(j);
+  j[7].c=.4;j[15].c=.36;
+  assert(valid(j,false));assert(!valid(j,false,true));
+  j[16].c=.42;assert(!valid(j,false));assert(valid(j,true));
+  j[10].c=.49;assert(!valid(j,true));
+  const a=actions(person(.42).j,base,false);
+  assert(Math.abs(a.move-.328)<.001);
+});
+
+test("Five questions, no double answers, three hearts and a timed pass",()=>{
+  const g=new Journey();
+  tick(g,.8,{hand:1});assert.equal(g.feedback,null);
+  for(let n=0;n<5;n++){
+    tick(g,.25);tick(g,.72,{hand:n<2?1-questions[n].correct:questions[n].correct});tick(g,1.55);
+  }
+  assert.equal(g.score,3);assert.equal(g.life,1);assert.equal(g.status,"between");
+  g.begin();tick(g,44);assert.equal(g.status,"fail");
+});
+
+test("Increasing wave count and speed, paired lanes with an available escape, 30s finish",()=>{
+  const g=new Journey();
+  g.enter(1);
+  let last=0,move=0;
+  const counts=[0,0,0],starts=[0,0,0];
+  for(let n=0;n<1810 && g.status==="play";n++){
+    g.tick(1/60,{},rig(1,move,null));
+    if(g.waveIndex!==last){
+      last=g.waveIndex;
+      const current=g.spears.filter(s=>s.age<.02);
+      starts[current[0].phase]++;
+      counts[current[0].phase]+=current.length;
+      for(const s of current)if(g.gift)assert(Math.abs(g.gift.x-s.x)>108);
+      move=last%2?-.18:.18;
+    }
+  }
+  assert.deepEqual(starts,[2,3,5]);assert.deepEqual(counts,[2,3,7]);
+  assert.equal(g.status,"between");assert.equal(g.giftIndex,2);
+  for(let n=1;n<3;n++){
+    assert(waves[n].speed>waves[n-1].speed);
+    assert(waves[n].flight<waves[n-1].flight);
+  }
+  for(const [phase,w] of waves.entries()){
+    assert.equal(spearAt({phase,x:640,age:w.warning-.01}),null);
+    assert(!spearAt({phase,x:640,age:w.warning+w.flight-.01}).falling);
+  }
+});
+
+test("One hit per projectile, shared invulnerability, gifts cap at three",()=>{
+  const g=new Journey();g.enter(1);g.waveIndex=10;
+  g.spears=[0,1].map(()=>({x:640,phase:2,age:1.29,hit:false}));
+  tick(g,1.1);assert.equal(g.life,2);
+  const j=rig(1,0,null);
+  for(let n=0;n<2;n++){
+    g.gift={x:440,age:2};
+    j[10]=giftAt(g.gift);tick(g,.05,{},j);assert.equal(g.life,3);
+  }
+  g.enter(1);tick(g,22);assert.equal(g.status,"fail");
+});
+
+test("Eight actual choreography poses score in order, hands alone cannot skip leg moves",()=>{
+  const base=baseline(person().j);
+  for(const seated of [false,true]){
+    const g=new Journey();g.enter(2);
+    tick(g,1,{moves:{reach:-1},seated,frame:0});assert.equal(g.beats,0);
+    for(let n=0;n<8;n++){
+      const {j}=person(),{side,move}=danceCue(n,seated);
+      const k=side===-1?0:1;
+      if(move==="hip")for(const i of [11,12])j[i].x+=side*.04;
+      if(move==="knee"){j[13+k].y-=.105;j[15+k].y-=.14;}
+      if(move==="step")j[15+k].x+=side*.1;
+      if(move==="reach")j[9+k].y=.17;
+      if(move==="lean")for(const i of [5,6])j[i].x+=side*.04;
+      if(move==="wing")j[7+k].y=.32;
+      if(move==="sweep")for(const i of [9,10])j[i].x+=side*.12;
+      const input=actions(j,base,seated);
+      assert.equal(input.moves[move],side);
+      const demo=danceRig(move,side,1,867,seated);
+      for(const v of demo.filter(Boolean))assert(Number.isFinite(v.x+v.y) && v.y>0 && v.y<540);
+      for(let frame=0;frame<9;frame++)tick(g,.1,{...input,seated,frame});
+      assert.equal(g.beats,n+1);
+    }
+    assert.equal(g.status,"win");
+  }
+});
+
+test("Held wrong direction and a stale webcam sample cannot finish the dance",()=>{
+  const g=new Journey();g.enter(2);
+  tick(g,2,{moves:{hip:-1},frame:1});assert.equal(g.beats,0);
+  tick(g,2,{dance:1});assert.equal(g.beats,0);
+  tick(g,17);assert.equal(g.status,"play");tick(g,9.1);assert.equal(g.status,"fail");
+  g.enter(2);
+  for(let i=0;i<8;i++)tick(g,.62,{dance:i%2?1:-1});
+  assert.equal(g.status,"win");
+});
+
+test("A known neighbour in matching clothes cannot take over, even after raising a hand",()=>{
+  const t=new PlayerLock();
+  const me=person(.42,1),neighbour=person(.49);
+  for(let ms=0;ms<=3000;ms+=100)t.update([neighbour,me],ms);
+  assert.equal(t.update([neighbour],3100).phase,"confirm");
+  for(let ms=3200;ms<5600;ms+=100)assert.notEqual(t.update([person(.49,1)],ms).phase,"locked");
+  for(let ms=5600;ms<=6600;ms+=100)t.update([me,neighbour],ms);
+  assert.equal(t.update([person(.42),neighbour],6700).phase,"locked");
+});
+
+test("A single weak leg frame does not erase a raised hand or complete selection early",()=>{
+  const t=new PlayerLock();
+  for(let ms=0;ms<=2900;ms+=100)t.update([person(.42,1)],ms);
+  const partial=person(.42,1);partial.j[15].c=.2;
+  assert.equal(t.update([partial],3000).phase,"holding");
+  assert.equal(t.update([person(.42,1)],3100).phase,"locked");
+});
+
+test("A front-facing knee lift also raises the visible sandal on the player",()=>{
+  const {j}=person();
+  const idle=rig(2,0,j,1.5);
+  j[13].y-=.12;j[15].y-=.12;
+  const lift=rig(2,0,j,1.5);
+  assert(lift[15].y<idle[15].y-25);
+  assert.equal(lift[16].y,idle[16].y);
+});
+
+test("At each new warning the previous wave has cleared both feet, even in the final rush",()=>{
+  const g=new Journey();
+  g.enter(1);
+  for(let step=0;step<1801;step++){
+    const before=g.waveIndex;
+    g.tick(1/60,{},rig(1,step%2?.6:-.6,null));
+    if(g.waveIndex!==before){
+      for(const previous of g.spears.filter(s=>s.age>.02)){
+        const segment=spearAt(previous);
+        assert(segment.falling && segment.tail.y>510,
+          "old hazard intersects the new escape path at "+g.elapsed);
+      }
+    }
+    g.life=3;
+  }
+  assert.equal(g.waveIndex,10);
+});

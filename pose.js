@@ -1,78 +1,76 @@
-import {point,mix,clamp,distance} from "./engine.js";
-const upper=[5,6,7,8,9,10,11,12],lower=[13,14,15,16];
+import {mix,clamp} from "./engine.js";
+
+const primary = [5,6,9,10,11,12];
+const upper = [7,8];
+const limbs = [7,8,13,14,15,16];
+const visible = (p,min) => p && p.c>=min && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
+
 export function unpack(d,b) {
+  // Mirror the coordinates, keeping COCO's anatomical right wrist at index 10.
   const j=d.joints.map(([x,y,c])=>({x:1-(x-b.px)/b.w,y:(y-b.py)/b.h,c}));
-  return {j,center:mix(j[11],j[12],.5),size:d.h/b.h,score:d.confidence};
+  return {j,center:mix(j[11],j[12],.5),size:d.h/b.h,score:d.confidence,colors:d.colors};
 }
-export function choose(people,lock){
-  if(lock) {
-    const nearest=people.filter(p=>distance(p.center,lock.center)<.30 && p.size/lock.size>.55 && p.size/lock.size<1.7);
-    return nearest.sort((a,b)=>distance(a.center,lock.center)-distance(b.center,lock.center))[0];
+
+export function valid(j,seated,strict=false){
+  if(!j || !primary.every(i=>visible(j[i],.5)))return false;
+  let weak=0;
+  for(const i of seated?upper:limbs){
+    if(visible(j[i],.50))continue;
+    if(strict || !visible(j[i],.35) || ++weak>2)return false;
   }
-  const central=people.filter(p=>Math.abs(p.center.x-.5)<.33 && p.size>.27);
-  return central.sort((a,b)=>(Math.abs(a.center.x-.5)-.15*a.size)-(Math.abs(b.center.x-.5)-.15*b.size))[0];
+  return true;
 }
-export function valid(j,seated){return j && [...upper,...(seated?[]:lower)].every(i=>j[i].c>=.50);}
+
+export function rightRaised(j){
+  // Only the right hand may be up. A high left wrist or both hands are ambiguous.
+  if(![5,6,9,10].every(i=>visible(j[i],.5)))return false;
+  const margin=Math.max(.025,Math.abs(j[6].x-j[5].x)*.2);
+  return j[10].y<j[6].y-margin && j[9].y>j[5].y+.012;
+}
+
 export function baseline(j){
   const hip=mix(j[11],j[12],.5),shoulder=mix(j[5],j[6],.5);
-  return {hip,shoulder,width:Math.max(.065,Math.abs(j[6].x-j[5].x))};
+  return {hip,shoulder,width:Math.max(.052,Math.abs(j[6].x-j[5].x)),
+    height:Math.max(.08,hip.y-shoulder.y),feet:mix(j[15],j[16],.5),
+    stride:Math.abs(j[16].x-j[15].x),slope:j[6].y-j[5].y};
 }
+
+const direction = (x,threshold) => x>threshold ? 1 : x< -threshold ? -1 : 0;
+
 export function actions(j,b,seated){
   const hip=mix(j[11],j[12],.5),s=mix(j[5],j[6],.5);
   const upL=j[9].y<j[5].y-.025,upR=j[10].y<j[6].y-.025;
-  const wrist=((j[9].x+j[10].x)/2-s.x)/b.width;
   const shoulder=((s.x-hip.x)-(b.shoulder.x-b.hip.x))/b.width;
   const shift=(hip.x-b.hip.x)/b.width;
-  const dance=Math.abs(wrist)>.26?wrist:Math.abs(shoulder)>.15?shoulder:shift;
-  return {hand:upL&&upR?2:upL?0:upR?1:-1,dance:dance>.15?1:dance<-.15?-1:0,
-    move:clamp(shift*(seated?1.6:.82)+shoulder*(seated?1.7:.65),-1,1)};
-}
-export class Vision {
-  constructor(video,onResult,onStatus){
-    this.video=video;this.result=onResult;this.status=onStatus;
-    this.surface=document.createElement("canvas");this.surface.width=this.surface.height=640;
-    this.ctx=this.surface.getContext("2d",{willReadFrequently:true});
-    this.generation=0;this.worker=null;this.stream=null;this.timer=0;this.sequence=0;
+  const wrist=((j[9].x+j[10].x)/2-s.x)/b.width;
+  const tilt=(j[6].y-j[5].y-b.slope)/b.height;
+  const moves={
+    lean:direction(Math.abs(shoulder)>.13?shoulder:tilt,.095),
+    reach:upL===upR?0:upL?-1:1,
+    sweep:direction(wrist,.28),
+    wing:direction((j[7].y-j[5].y-j[8].y+j[6].y)/b.height,.21)
+  };
+  if(!seated){
+    const feet=mix(j[15],j[16],.5);
+    // The hips must move relative to the upper body or the feet, not just drift in frame.
+    const sway=(hip.x-feet.x-b.hip.x+b.feet.x)/b.width;
+    moves.hip=direction(.58*sway-.42*shoulder,.13);
+    const lift=(j[13].y-j[14].y)/b.height;
+    const footLift=(j[15].y-j[16].y)/b.height;
+    moves.knee=direction(lift,.135)===direction(footLift,.09)?direction(lift,.135):0;
+    const spread=(j[16].x-j[15].x-b.stride)/b.width;
+    const step=(feet.x-hip.x-b.feet.x+b.hip.x)/b.width;
+    moves.step=spread>.19 ? direction(step,.08) : 0;
   }
-  async start(){
-    this.stop();const gen=this.generation;
-    if(!navigator.mediaDevices?.getUserMedia)throw Error("로컬 게임 시작 파일로 브라우저를 열어 주세요.");
-    this.status("카메라 사용을 허용해 주세요.");
-    const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:960},height:{ideal:540},frameRate:{ideal:30},facingMode:"user"}});
-    if(gen!==this.generation){stream.getTracks().forEach(t=>t.stop());return;}
-    try{
-      this.stream=stream;this.video.srcObject=stream;await this.video.play();
-      if(gen!==this.generation)return;
-      this.status("YOLO 동작 모델을 여는 중입니다.");
-      this.worker=new Worker("./pose-worker.js");const w=this.worker;
-      w.onerror=e=>{if(gen===this.generation)this.failed(e.message||"인식 엔진 연결 실패");};
-      w.onmessage=({data})=>{
-        if(gen!==this.generation)return;
-        if(data.type==="error"){this.failed(data.message);return;}
-        if(data.type==="ready"){this.status("온몸이 보이도록 중앙에 서 주세요.");}
-        else {
-          const people=data.people.map(x=>unpack(x,this.box));this.result(people,data.ms);
-        }
-        this.timer=setTimeout(()=>this.capture(gen),12);
-      };
-      stream.getVideoTracks()[0].onended=()=>{if(gen===this.generation)this.failed("카메라 연결이 끊겼습니다.");};
-      w.postMessage({type:"load"});
-    }catch(e){if(gen===this.generation)this.stop();throw e;}
-  }
-  failed(message){this.stop();this.status(message,true);}
-  capture(gen){
-    if(gen!==this.generation || !this.worker)return;
-    if(this.video.readyState<2){this.timer=setTimeout(()=>this.capture(gen),100);return;}
-    const vid=this.video,scale=Math.min(640/vid.videoWidth,640/vid.videoHeight);
-    const w=Math.round(vid.videoWidth*scale),h=Math.round(vid.videoHeight*scale);
-    const px=Math.floor((640-w)/2),py=Math.floor((640-h)/2);
-    this.box={w,h,px,py};this.aspect=vid.videoWidth/vid.videoHeight;
-    this.ctx.fillStyle="#727272";this.ctx.fillRect(0,0,640,640);
-    this.ctx.drawImage(vid,px,py,w,h);
-    const data=this.ctx.getImageData(0,0,640,640);
-    this.worker.postMessage({type:"predict",pixels:data.data.buffer,frameId:++this.sequence},[data.data.buffer]);
-  }
-  stop(){this.generation++;clearTimeout(this.timer);this.worker?.terminate();this.worker=null;
-    this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;this.video.srcObject=null;}
+  return {hand:upL&&upR?2:upL?0:upR?1:-1,moves,
+    move:clamp(.8*(shift*(seated?1.6:.82)+shoulder*(seated?1.7:.65)),-1,1)};
 }
 
+export function smoothPose(previous,current,dt){
+  if(!previous || dt>400)return current;
+  // Time-based smoothing keeps short wrist and ankle movements responsive on slower PCs.
+  return current.map((v,i)=>{
+    const weight=clamp(1-Math.exp(-dt/(v.c<.5?110:48)),.28,.94);
+    return {...mix(previous[i],v,weight),c:v.c};
+  });
+}

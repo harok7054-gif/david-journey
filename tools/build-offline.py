@@ -1,6 +1,5 @@
 import base64
 import gzip
-import html
 import io
 import json
 import re
@@ -31,7 +30,7 @@ def bundle(name, code):
 
 css = replace_once(raw("style.css"), "assets/cover.png", webp("cover.png"))
 page = replace_once(raw("index.html"),'<link rel="stylesheet" href="./style.css">',f"<style>{css}</style>")
-page = replace_once(page, '<title>다윗의 여정 · 세계로교회 대학부</title>', '<title>다윗의 여정 · 바로 실행 데모</title>')
+page = replace_once(page, '<title>다윗의 여정 · 세계로교회 대학부</title>', '<title>다윗의 여정 v2 · 바로 실행 데모</title>')
 page = replace_once(page, 'id="headinfo">크리스마스 부스', 'id="headinfo">오프라인 데모')
 worker = raw("pose-worker.js")
 worker = replace_once(worker,'importScripts("vendor/ort.wasm.min.js");',raw("vendor/ort.wasm.min.js").split("//# sourceMappingURL=")[0])
@@ -43,7 +42,7 @@ worker=replace_once(worker,'session=await ort.InferenceSession.create("vendor/yo
         ort.env.wasm.wasmPaths={mjs:moduleUrl,wasm:wasmUrl};
         session=await ort.InferenceSession.create(new Uint8Array(data.model),{executionProviders:["wasm"],graphOptimizationLevel:"all"});
       }finally{URL.revokeObjectURL(moduleUrl);URL.revokeObjectURL(wasmUrl);}''')
-pose = replace_once(raw("pose.js"),'this.worker=new Worker("./pose-worker.js");const w=this.worker;', '''const script=new Blob([document.getElementById("offline-worker").textContent],{type:"text/javascript"});
+pose = replace_once(raw("camera.js"),'this.worker=new Worker("./pose-worker.js");const w=this.worker;', '''const script=new Blob([document.getElementById("offline-worker").textContent],{type:"text/javascript"});
       const workerUrl=URL.createObjectURL(script);
       try{this.worker=new Worker(workerUrl);}finally{URL.revokeObjectURL(workerUrl);}
       const w=this.worker;''')
@@ -59,10 +58,10 @@ async function unpackAsset(id){
   return new Response(stream).arrayBuffer();
 }'''
 app=raw("app.js")
-app=replace_once(app, '$("headinfo").textContent="크리스마스 부스"', '$("headinfo").textContent="오프라인 데모"')
+app=replace_once(app, '$("headinfo").textContent="크리스마스 부스 · v2"', '$("headinfo").textContent="오프라인 데모 · v2"')
 app=replace_once(app, '"./assets/chapters.png"',json.dumps(webp("chapters.png")))
 app=replace_once(app, '"./assets/david.png"',json.dumps(webp("david.png")))
-parts='\n'.join(bundle(n, pose if n=="pose" else app if n=="app" else raw(n+".js")) for n in ("engine","character","scene","pose","app"))
+parts='\n'.join(bundle(n, pose if n=="camera" else app if n=="app" else raw(n+".js")) for n in ("engine","character","scene","pose","tracking","camera","app"))
 out=[]
 for name,file in [("offline-wasm","ort-wasm-simd-threaded.wasm"),("offline-model","yolov8n-pose.onnx")]:
     out.append(data_element(name,b64(gzip.compress((source/"vendor"/file).read_bytes(),compresslevel=9,mtime=0)),"application/octet-stream"))

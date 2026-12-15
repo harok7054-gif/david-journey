@@ -1,4 +1,5 @@
-import {clamp,shapes,spearAt,giftAt,point} from "./engine.js";
+import {clamp,shapes,spearAt,giftAt,point,waves,danceCue} from "./engine.js";
+import {danceRig} from "./character.js";
 function line(c,a,b,color,w){
   c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.strokeStyle=color;c.lineWidth=w;c.lineCap="round";c.stroke();
 }
@@ -24,8 +25,8 @@ function collisionEdge(c,layer,j){
 }
 function spearPaint(c,s){
   c.save();const seg=spearAt(s);
-  if(s.age<2.6){
-    const a=s.age<1?.30:.13;c.fillStyle="rgba(172,52,38,"+a+")";c.fillRect(s.x-26,139,52,401);
+  if(!seg?.falling){
+    const a=s.age<waves[s.phase].warning ? .32 : .17;c.fillStyle="rgba(172,52,38,"+a+")";c.fillRect(s.x-26,139,52,401);
     c.save();c.beginPath();c.rect(s.x-26,139,52,401);c.clip();
     for(let y=120;y<610;y+=34)line(c,point(s.x-38,y),point(s.x+35,y-42),"rgba(255,216,125,.60)",5);
     c.restore();mark(c,s.x,159,"!","#fff0aa","#873d28",30);
@@ -35,6 +36,47 @@ function spearPaint(c,s){
     const a=Math.atan2(tip.y-tail.y,tip.x-tail.x);c.translate(tip.x,tip.y);c.rotate(a);c.beginPath();c.moveTo(2,0);c.lineTo(-14,-6);c.lineTo(-11,0);c.lineTo(-14,6);c.closePath();c.fillStyle="#f5f2db";c.strokeStyle="#342940";c.lineWidth=2;c.fill();c.stroke();
   }c.restore();
 }
+function danceLabel(c,x,y,label,gold=false){
+  c.save();
+  c.font="bold 23px 'Malgun Gothic',sans-serif";
+  const w=c.measureText(label).width+42;
+  c.fillStyle=gold?"#ffda86":"#192744";
+  c.beginPath();c.roundRect(x-w/2,y-20,w,40,9);c.fill();
+  c.fillStyle=gold?"#142440":"#fff5df";
+  c.textAlign="center";c.textBaseline="middle";c.fillText(label,x,y);
+  c.restore();
+}
+
+function danceTeacher(c,avatar,game,player){
+  const cue=danceCue(game.beats,game.seated);
+  const center=867;
+  const t=game.elapsed-game.cueStarted;
+  const pulse=(t%1.5)/1.5;
+  const amount=Math.sin(Math.min(1,Math.min(pulse/.36,(1-pulse)/.29))*Math.PI/2);
+  const teacher=danceRig(cue.move,cue.side,amount,center,game.seated);
+  const glow=c.createRadialGradient(center,315,32,center,315,250);
+  glow.addColorStop(0,"rgba(255,247,214,.88)");
+  glow.addColorStop(.7,"rgba(255,245,207,.58)");
+  glow.addColorStop(1,"rgba(255,248,215,0)");
+  c.fillStyle=glow;c.fillRect(center-250,65,500,475);
+  avatar.paint(c,teacher,2,game.beats,game.elapsed);
+  danceLabel(c,center,106,"시범   "+cue.direction+" "+cue.name,true);
+  danceLabel(c,372,106,"내 동작");
+  const sign=cue.side;
+  const active=sign<0?0:1;
+  const parts={hip:11,knee:13,step:15,reach:9,lean:5,wing:7,sweep:9};
+  const focus=teacher[parts[cue.move]+active];
+  c.save();
+  c.lineWidth=4;c.strokeStyle="#fff5c9";
+  c.shadowColor="#9b5a1e";c.shadowBlur=8;
+  c.beginPath();c.arc(focus.x,focus.y,23+5*amount,0,Math.PI*2);c.stroke();
+  c.restore();
+  mark(c,center+sign*(172+15*amount),306,sign<0?"‹":"›","#ffdf89","#7f4d24",85);
+  if(game.beats && game.elapsed-game.lastBeat<.45){
+    mark(c,player[0].x,player[0].y-59,"좋아요!","#fff3af","#815321",25);
+  }
+}
+
 export class Scene{
   constructor(canvas,background,character){
     this.c=canvas.getContext("2d");this.back=background;this.avatar=character;
@@ -44,14 +86,8 @@ export class Scene{
     const c=this.c,stage=game.stage,H=this.back.height,W=this.back.width;
     const sy=Math.round(H*stage/3)+1,sh=Math.round(H*(stage+1)/3)-sy-1;
     c.clearRect(0,0,1280,540);c.drawImage(this.back,0,sy,W,sh,0,0,1280,540);
-    if(stage===1 && game.spear)spearPaint(c,game.spear);
-    if(stage===2){
-      const preferred=game.lastSide===0?-1:-game.lastSide;
-      for(const dir of [-1,1]){
-        const x=372+dir*171;c.save();c.globalAlpha=preferred===dir?.9:.35;
-        mark(c,x,319,dir<0?"‹":"›","#ffdc85","#835b41",67);c.restore();
-      }
-    }
+    if(stage===1)for(const spear of game.spears)spearPaint(c,spear);
+    if(stage===2 && game.beats<8)danceTeacher(c,this.avatar,game,j);
     c.save();if(stage===1 && game.invul>0 && Math.floor(now*12)%2===0)c.globalAlpha=.53;
     this.avatar.paint(c,j,stage,game.beats,game.elapsed);c.restore();
     if(stage===0 && game.feedback && game.feedbackTime>0){

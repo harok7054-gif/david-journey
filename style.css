@@ -29,3 +29,18 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 .calrow{justify-content:space-between;margin:.45cqw 0;font-size:.97cqw;min-height:1.8cqw;gap:.6cqw}.calrow label{white-space:nowrap}.calrow input{width:1.05cqw;height:1.05cqw;vertical-align:middle}.calmeter{height:.36cqw;background:#d9d8cc}.calmeter i{display:block;height:100%;width:0;background:#3c8468}
 @media(max-aspect-ratio:1/1){#board{width:100vw}.primary,.secondary,.textbtn{min-height:3.4cqw}}
 
+
+/* A wide, mirrored setup view keeps people at the edges visible to the operator. */
+.panel:has(#cameraUI:not([hidden])){width:63%;padding:1.4cqw 2.35cqw}
+.panel:has(#cameraUI:not([hidden])) h2{font-size:2.65cqw;margin:.45cqw 0}
+.panel:has(#cameraUI:not([hidden])) .panelbtns{margin-top:.7cqw}
+#cameraUI .preview{height:20.5cqw;display:grid;place-items:center}
+#cameraUI .preview video,#cameraUI .preview canvas{inset:0}
+#holdTime{position:absolute;top:1cqw;right:1.1cqw;font-size:2.25cqw;color:#ffda84;
+  font-variant-numeric:tabular-nums;background:#192744db;padding:.35cqw .9cqw;border-radius:.45cqw}
+#visionStatus{font-weight:700;font-size:1.12cqw;color:#244c42}
+#calStats{display:block;min-height:1.35cqw;padding-top:.34cqw;font-size:.9cqw;color:#49546d}
+.calmeter{height:.52cqw;border-radius:.3cqw;overflow:hidden}
+.calmeter i{transition:width .08s linear;background:#297562}
+#toast{white-space:nowrap}
+#beatbar i:nth-child(2n){margin-right:.35cqw}

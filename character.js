@@ -37,6 +37,21 @@ export function rig(stage,move,live,aspect=1,seated=false,keyboard={},score=0){
     j[11]=point(center-hx*Math.cos(tilt),hipY-hx*Math.sin(tilt));j[12]=point(center+hx*Math.cos(tilt),hipY+hx*Math.sin(tilt));
     const bones=[[5,7],[6,8],[7,9],[8,10],...(seated?[]:[[11,13],[12,14],[13,15],[14,16]])];
     for(const [a,b] of bones)j[b]=from(j[a],live[b],live[a],point(q[b].x-q[a].x,q[b].y-q[a].y),distance(q[a],q[b])*s,aspect);
+    if(stage===2 && !seated){
+      // The projected thigh shortens as a knee moves toward the camera.
+      const torsoHeight=Math.max(.08,hp.y-sh.y);
+      for(const k of [0,1]){
+        const knee=13+k,ankle=15+k;
+        const rise=(live[14-k].y-live[knee].y)/torsoHeight;
+        const footRise=(live[16-k].y-live[ankle].y)/torsoHeight;
+        if(rise<=.06 || footRise<=.04)continue;
+        const amount=clamp((rise+footRise-.1)/.55,0,1);
+        const sign=k===0?-1:1;
+        const lifted=point(j[11+k].x+sign*42,hipY-5);
+        j[knee]=mix(j[knee],lifted,amount);
+        j[ankle]=mix(j[ankle],point(lifted.x-sign*5,hipY+57),amount);
+      }
+    }
   }else{
     const sway=keyboard.sway||0;
     for(const i of [5,6]){j[i].x+=sway*12;j[i].y+=sway*(i===5?5:-5);}
@@ -49,6 +64,63 @@ export function rig(stage,move,live,aspect=1,seated=false,keyboard={},score=0){
   const neck=mid(j,5,6),hip=mid(j,11,12),srcNeck=mid(q,5,6),len=(srcNeck.y-q[0].y)*s;
   const v=point(neck.x-hip.x,neck.y-hip.y),l=Math.hypot(v.x,v.y)||1;
   j[0]=point(neck.x+v.x/l*len,neck.y+v.y/l*len);
+  return j;
+}
+// Animate a second, independent David as a mirror-facing dance teacher.
+// The planted foot stays still. Opposite shoulders and hips counterbalance each other.
+export function danceRig(move,side,amount,center=866,seated=false){
+  const j=rig(2,0,null);
+  const a=clamp(amount,0,1),d=side*a;
+  const lead=side<0?0:1;
+  const hipSwing={hip:38,knee:-12,step:9,reach:-25}[move]??0;
+  const lean={hip:-17,knee:-10,step:12,reach:20,lean:40,wing:-6,sweep:14}[move]??0;
+  const bounce=seated?0:Math.sin(a*Math.PI)*7;
+  const hipShift=seated?0:hipSwing*d;
+  const origin=mid(j,11,12);
+  for(const p of j)if(p)p.x+=center-origin.x;
+  for(const i of [11,12]){
+    j[i].x+=hipShift;
+    j[i].y+=bounce+(i===11?1:-1)*d*(move==="hip"?10:4);
+  }
+  for(const i of [0,5,6]){
+    j[i].x+=hipShift+lean*d;
+    j[i].y+=bounce+(i===0?0:i===5?-1:1)*d*(move==="lean"?16:6);
+  }
+  for(let k=0;k<2;k++){
+    const sign=k===0?-1:1,active=lead===k;
+    const arm=j[5+k],hip=j[11+k],ankle=j[15+k];
+    if(move==="step" && active){
+      ankle.x+=d*84;
+      ankle.y-=Math.sin(a*Math.PI)*20;
+    }
+    if(move==="knee" && active){
+      ankle.x+=d*39;
+      ankle.y-=a*55;
+      j[13+k]=point(hip.x+sign*(7+50*a),hip.y+48-58*a);
+    }else{
+      j[13+k]=mix(hip,ankle,.48);
+      j[13+k].x+=sign*(3+bounce*.9);
+    }
+    // Each move has its own arm line, including a seated routine.
+    let elbow=point(sign*32,30),wrist=point(sign*53,73);
+    if(move==="hip"){
+      elbow=point(sign*45,23);wrist=point(sign*13,57);
+    }else if(move==="sweep"){
+      elbow=point(side*32+sign*13,26);wrist=point(side*88-sign*19,11);
+    }else if(move==="reach" && active){
+      elbow=point(sign*36,-29);wrist=point(sign*67,-70);
+    }else if(move==="wing" && active){
+      elbow=point(sign*48,-9);wrist=point(sign*12,-29);
+    }else if((move==="knee" && !active) || (move==="step" && active)){
+      elbow=point(sign*43,5);wrist=point(sign*52,-43);
+    }else if(move==="lean" || move==="step"){
+      elbow=point(sign*43,8);wrist=point(sign*85,-4);
+    }else if(move==="knee" || move==="reach"){
+      elbow=point(sign*46,24);wrist=point(sign*18,54);
+    }
+    j[7+k]=mix(point(arm.x+sign*20,arm.y+40),point(arm.x+elbow.x,arm.y+elbow.y),a);
+    j[9+k]=mix(point(arm.x+sign*30,arm.y+87),point(arm.x+wrist.x,arm.y+wrist.y),a);
+  }
   return j;
 }
 function stroke(c,a,b,width,color){c.strokeStyle=color;c.lineWidth=width;c.lineCap="round";c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}
@@ -139,6 +211,23 @@ export class Character {
         }
       }
     });
+    if(stage===2){
+      // Bring a lifted knee and sandal forward, in front of the robe.
+      for(const [side,knee,ankle] of [[0,13,15],[1,14,16]]){
+        const lift=hip.y+44-j[knee].y;
+        if(lift<13 || j[ankle].y>hip.y+95)continue;
+        const leg=mix(hip,j[knee],.40);
+        bone(j[knee],j[ankle],17,skin);
+        bone(leg,j[knee],32,"#f9e8bd");
+        const rect=this.shoeRects[side];
+        c.save();
+        c.translate(j[ankle].x,j[ankle].y);
+        c.rotate(side===0?-.28:.28);
+        c.scale(s*.88,s*.88);
+        c.drawImage(this.shoes[side],rect[0]-(side===0?243:327),rect[1]-505);
+        c.restore();
+      }
+    }
     // Forearms cross in front of the tunic when a participant folds or raises their arms.
     for(const [side,elbow,wrist] of [[0,7,9],[1,8,10]]){
       const a=j[elbow],b=j[wrist],angle=Math.atan2(b.y-a.y,b.x-a.x)-Math.PI/2;

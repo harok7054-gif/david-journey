@@ -1,4 +1,4 @@
-param([switch]$NoBrowser, [int]$Port = 8765)
+param([switch]$NoBrowser, [int]$Port = 8766)
 $ErrorActionPreference = 'Stop'
 $gameRoot = [IO.Path]::GetFullPath($PSScriptRoot)
 $gameUrl = "http://127.0.0.1:$Port/"
@@ -9,14 +9,14 @@ try {
 } catch {
     try {
         $localCopy = Invoke-WebRequest -Uri ($gameUrl + 'game-id.txt') -TimeoutSec 2 -UseBasicParsing
-        $sameGame = $localCopy.Content.ToString().Trim() -eq 'segyero-david-journey-1'
+        $sameGame = $localCopy.Content.ToString().Trim() -eq 'segyero-david-journey-2'
     } catch { $sameGame = $false }
     if ($sameGame -and !$NoBrowser) { Start-Process $gameUrl; exit 0 }
-    Write-Host "The port $Port is in use. Close the earlier game server, or run serve.ps1 -Port 8766."
+    Write-Host "The port $Port is in use. Close the earlier game server, or run serve.ps1 -Port 8767."
     exit 1
 }
 $types = @{'.html'='text/html; charset=utf-8';'.js'='text/javascript; charset=utf-8';'.mjs'='text/javascript; charset=utf-8';'.css'='text/css; charset=utf-8';'.txt'='text/plain; charset=utf-8';'.png'='image/png';'.wasm'='application/wasm';'.onnx'='application/octet-stream'}
-$top = @('index.html','style.css','app.js','pose.js','pose-worker.js','engine.js','scene.js','character.js','game-id.txt')
+$top = @('index.html','style.css','app.js','pose.js','camera.js','tracking.js','pose-worker.js','engine.js','scene.js','character.js','game-id.txt')
 Write-Host "David's Journey is running at $gameUrl"
 Write-Host "Keep this window open during play. Press Ctrl+C to stop."
 if (!$NoBrowser) { Start-Process $gameUrl }

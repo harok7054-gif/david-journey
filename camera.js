@@ -1,0 +1,106 @@
+import {unpack} from "./pose.js";
+
+export class Vision {
+  constructor(video,onResult,onStatus){
+    this.video=video;
+    this.result=onResult;
+    this.status=onStatus;
+    this.generation=0;
+    this.sequence=0;
+  }
+  async start(){
+    this.stop();
+    const gen=this.generation;
+    if(!navigator.mediaDevices?.getUserMedia)throw Error("로컬 게임 시작 파일로 브라우저를 열어 주세요.");
+    this.status("카메라 사용을 허용해 주세요.");
+    const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
+      width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30},facingMode:"user"
+    }});
+    if(gen!==this.generation){stream.getTracks().forEach(t=>t.stop());return;}
+    try{
+      this.stream=stream;
+      this.video.srcObject=stream;
+      await this.video.play();
+      if(gen!==this.generation)return;
+      this.status("YOLO 동작 모델을 여는 중입니다.");
+      this.worker=new Worker("./pose-worker.js");const w=this.worker;
+      w.onerror=e=>{if(gen===this.generation)this.failed(e.message||"인식 엔진 연결 실패");};
+      w.onmessage=({data})=>{
+        if(gen!==this.generation)return;
+        if(data.type==="error"){this.failed(data.message);return;}
+        if(data.type==="ready"){
+          this.bitmap=!!data.bitmap && typeof createImageBitmap==="function";
+          this.status("참가자 한 분만 오른손을 들어 주세요.");
+        }else if(data.type==="fallback"){
+          this.bitmap=false;
+        }else if(data.frameId===this.sequence){
+          const people=data.people.map(x=>unpack(x,this.box));
+          this.result(people,data.ms,performance.now()-this.captureTime,this.captureTime);
+        }
+        // Schedule exactly one fresh video frame after each completed prediction.
+        this.schedule(gen);
+      };
+      stream.getVideoTracks()[0].onended=()=>{if(gen===this.generation)this.failed("카메라 연결이 끊겼습니다.");};
+      w.postMessage({type:"load"});
+    }catch(e){
+      if(gen!==this.generation)return;
+      this.stop();
+      throw e;
+    }
+  }
+  schedule(gen){
+    if(gen!==this.generation)return;
+    this.timer=setTimeout(()=>this.capture(gen),8);
+  }
+  failed(message){this.stop();this.status(message,true);}
+  async capture(gen){
+    if(gen!==this.generation || !this.worker)return;
+    const vid=this.video;
+    if(vid.readyState<2 || !vid.videoWidth || vid.currentTime===this.mediaTime){
+      this.schedule(gen);return;
+    }
+    this.mediaTime=vid.currentTime;
+    const scale=Math.min(640/vid.videoWidth,640/vid.videoHeight);
+    const w=Math.round(vid.videoWidth*scale),h=Math.round(vid.videoHeight*scale);
+    const px=Math.floor((640-w)/2),py=Math.floor((640-h)/2);
+    this.box={w,h,px,py};
+    this.aspect=vid.videoWidth/vid.videoHeight;
+    this.captureTime=performance.now();
+    const message={type:"predict",box:this.box,frameId:++this.sequence};
+    if(this.bitmap){
+      let bitmap;
+      try{
+        bitmap=await createImageBitmap(vid);
+        if(gen!==this.generation){bitmap.close();return;}
+        this.worker.postMessage({...message,bitmap},[bitmap]);
+        return;
+      }catch{
+        bitmap?.close();
+        if(gen!==this.generation)return;
+        this.bitmap=false;
+      }
+    }
+    try{
+      if(!this.ctx){
+        const surface=document.createElement("canvas");
+        surface.width=surface.height=640;
+        this.ctx=surface.getContext("2d",{willReadFrequently:true});
+      }
+      this.ctx.fillStyle="#727272";
+      this.ctx.fillRect(0,0,640,640);
+      this.ctx.drawImage(vid,px,py,w,h);
+      const pixels=this.ctx.getImageData(0,0,640,640).data.buffer;
+      this.worker.postMessage({...message,pixels},[pixels]);
+    }catch{this.failed("카메라 화면을 읽을 수 없습니다. 다시 연결하세요.");}
+  }
+  stop(){
+    this.generation++;
+    clearTimeout(this.timer);
+    this.worker?.terminate();
+    this.worker=null;
+    this.stream?.getTracks().forEach(t=>t.stop());
+    this.stream=null;
+    this.video.srcObject=null;
+    this.mediaTime=null;
+  }
+}

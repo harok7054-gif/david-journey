@@ -25,14 +25,59 @@ function touch(a,b,c,d,r) {
   if(cross(a,b,c)*cross(a,b,d)<0 && cross(c,d,a)*cross(c,d,b)<0) return true;
   return Math.min(near(a,c,d),near(b,c,d),near(c,a,b),near(d,a,b))<=r;
 }
+// Each wave snapshots its speed. Already visible warnings never change their timing.
+export const waves=[
+  {starts:[1,5.6],warning:1,flight:1.55,speed:230,label:"첫 물결"},
+  {starts:[10,13.4,16.8],warning:.85,flight:1.05,speed:315,label:"두 번째 물결"},
+  {starts:[20,22.1,24.2,26.3,28.4],warning:.7,flight:.60,speed:485,label:"마지막 물결"}
+];
+export function phaseAt(seconds){return seconds<10?0:seconds<20?1:2;}
 export function spearAt(s) {
-  const origin=point(640,99), end=point(s.x,169);
-  if(s.age<1) return null;
-  const t=s.age-1;
-  const tip=t<1.6 ? mix(origin,end,t/1.6) : point(s.x,169+(t-1.6)*225);
-  const dx=t<1.6?end.x-origin.x:0,dy=t<1.6?end.y-origin.y:1,mag=Math.hypot(dx,dy)||1;
-  return {tip, tail:point(tip.x-34*dx/mag,tip.y-34*dy/mag)};
+  const {warning,flight,speed}=waves[s.phase];
+  const origin=point(640,99),end=point(s.x,169);
+  const t=s.age-warning;
+  if(t<0)return null;
+  const falling=t>=flight;
+  const tip=falling?point(s.x,169+(t-flight)*speed):mix(origin,end,t/flight);
+  const dx=falling?0:end.x-origin.x,dy=falling?1:end.y-origin.y;
+  const length=Math.hypot(dx,dy)||1;
+  return {tip,tail:point(tip.x-34*dx/length,tip.y-34*dy/length),falling};
 }
+const waveTimes=waves.flatMap((wave,phase)=>wave.starts.map((time,index)=>({
+  time,phase,pair:phase===2 && index%2===1
+})));
+const between=(a,b)=>Math.abs(a-b);
+function targets(center,gift,wave){
+  const clear=x=>!gift || between(gift.x,x)>108;
+  const main=clear(center)?center:gift.x+(gift.x>640?-135:135);
+  const positions=[main];
+  if(wave.pair){
+    // Leave room on either side of the player and a clear path to Jonathan's gift.
+    const sign=main>640?-1:1;
+    const second=[main+sign*275,main-sign*275,main+sign*395]
+      .find(x=>x>100 && x<1180 && clear(x));
+    if(second!==undefined)positions.push(second);
+  }
+  return positions;
+}
+export const dances={
+  hip:{name:"골반 톡톡",hint:"두 발을 붙이고 골반을 옆으로 톡 밀어요."},
+  knee:{name:"무릎 들기",hint:"한쪽 무릎을 살짝 들어 올려요."},
+  step:{name:"사이드 스텝",hint:"한 발을 옆으로 내밀고 반대쪽 발은 제자리에 둬요."},
+  reach:{name:"디스코 포즈",hint:"한 손을 대각선 위로 뻗고 엉덩이는 반대쪽으로 빼요."},
+  lean:{name:"어깨 그루브",hint:"상체를 살짝 기울이며 어깨를 낮춰요."},
+  wing:{name:"팔꿈치 들기",hint:"한쪽 팔꿈치를 어깨 높이로 올려요."},
+  sweep:{name:"두 손 물결",hint:"두 손을 모아 같은 쪽으로 흔들어요."}
+};
+const routine=["hip","knee","step","reach"];
+const seatedRoutine=["lean","wing","sweep","reach"];
+export function danceCue(beats,seated=false){
+  const index=clamp(beats,0,7);
+  const move=(seated?seatedRoutine:routine)[Math.floor(index/2)];
+  const side=index%2?1:-1;
+  return {move,side,...dances[move],direction:side<0?"왼쪽":"오른쪽"};
+}
+
 export function giftAt(g) {
   const t=clamp(g.age/1.65,0,1),p=mix(point(904,95),point(g.x,347),t);
   p.y-=Math.sin(t*Math.PI)*75;
@@ -44,8 +89,9 @@ export class Journey {
   begin(){this.stage=0;this.status="play";this.life=3;this.score=0;this.index=0;this.beats=0;this.events=[];this.enter(0);}
   enter(stage){
     this.stage=stage;this.status="play";this.elapsed=0;this.feedback=null;this.feedbackTime=0;this.questionTime=0;
-    this.hold=0;this.hand=-1;this.release=true;this.neutralTime=0;this.spear=null;this.gift=null;
-    this.nextSpear=1.2;this.giftIndex=0;this.invul=0;this.lastSide=0;this.lastBeat=-1;this.beats=0;this.reason="";
+    this.hold=0;this.hand=-1;this.release=true;this.neutralTime=0;this.spears=[];this.gift=null;
+    this.waveIndex=0;this.giftIndex=0;this.invul=0;this.lastBeat=-1;this.beats=0;this.reason="";
+    this.beatHold=0;this.cueStarted=0;this.beatFrame=null;this.pulse=-1;
   }
   end(reason){this.status="fail";this.reason=reason;this.events.push("fail");}
   answer(side){
@@ -59,7 +105,7 @@ export class Journey {
     this.elapsed+=dt;
     if(this.stage===0)this.quiz(dt,input);
     else if(this.stage===1)this.dodge(dt,rig);
-    else this.dance(input);
+    else this.dance(dt,input);
   }
   quiz(dt,input){
     if(this.feedback){
@@ -82,47 +128,77 @@ export class Journey {
     if(this.questionTime>=12)this.answer(-1);
   }
   dodge(dt,j){
-    const prev=this.spear && spearAt(this.spear);
     this.invul=Math.max(0,this.invul-dt);
-    if(!this.spear && this.elapsed>=this.nextSpear){
-      let x=clamp((j[11].x+j[12].x)/2,105,1175);
-      if(this.gift && Math.abs(x-this.gift.x)<108)x=clamp(this.gift.x+(x>640?-140:140),100,1180);
-      this.spear={x,age:0,hit:false};
-    }
-    if(this.spear){
-      const s=this.spear;s.age+=dt;
-      const seg=spearAt(s);
-      if(seg && s.age>=2.6 && !s.hit && this.invul===0){
-        const body=shapes(j);
-        if(body.some(([a,b,r])=>touch(seg.tail,seg.tip,a,b,r+3) || (prev && touch(prev.tip,seg.tip,a,b,r+3)))){
-          s.hit=true;this.life--;this.invul=1;this.events.push("hit");
-          if(this.life===0){this.end("하트가 모두 소진됐어요.");return;}
-        }
-      }
-      if(s.age>=4.56){this.spear=null;this.nextSpear=this.elapsed+.38;}
-    }
+    const center=clamp((j[11].x+j[12].x)/2,105,1175);
     if(this.giftIndex<2 && this.elapsed>=[8,20][this.giftIndex]){
       this.giftIndex++;
-      const center=(j[11].x+j[12].x)/2,avoid=this.spear?.x??center;
       const options=[clamp(center-123,105,1175),clamp(center+123,105,1175)];
-      const x=options.sort((a,b)=>Math.abs(b-avoid)-Math.abs(a-avoid))[0];
+      const space=x=>Math.min(between(x,center),...this.spears.map(s=>between(x,s.x)));
+      const x=options.sort((a,b)=>space(b)-space(a))[0];
       this.gift={x,age:0};
     }
+    const wave=waveTimes[this.waveIndex];
+    if(wave && this.elapsed>=wave.time){
+      for(const x of targets(center,this.gift,wave)){
+        this.spears.push({x,age:0,phase:wave.phase,hit:false});
+      }
+      this.waveIndex++;
+      this.events.push("warning");
+    }
+    const body=shapes(j);
+    for(const spear of this.spears){
+      const prev=spearAt(spear);
+      spear.age+=dt;
+      const seg=spearAt(spear);
+      if(!seg?.falling || spear.hit || this.invul>0)continue;
+      const hit=body.some(([a,b,r])=>touch(seg.tail,seg.tip,a,b,r+3) ||
+        (prev?.falling && touch(prev.tip,seg.tip,a,b,r+3)));
+      if(hit){
+        spear.hit=true;
+        this.life--;
+        this.invul=1;
+        this.events.push("hit");
+        if(this.life===0){this.end("하트가 모두 소진됐어요.");return;}
+      }
+    }
+    this.spears=this.spears.filter(s=>(spearAt(s)?.tip.y??0)<585);
     if(this.gift){
-      const g=this.gift;g.age+=dt;const p=giftAt(g);
+      const g=this.gift;
+      g.age+=dt;
+      const p=giftAt(g);
       if([j[9],j[10]].some(w=>distance(w,p)<35)){
-        this.life=Math.min(3,this.life+1);this.gift=null;this.events.push("gift");
-      } else if(g.age>=4.75)this.gift=null;
+        this.life=Math.min(3,this.life+1);
+        this.gift=null;
+        this.events.push("gift");
+      }else if(g.age>=4.75)this.gift=null;
     }
     if(this.elapsed>=30){this.status="between";this.events.push("pass");}
   }
-  dance(input){
-    const side=input.dance;
-    if(side && side!==this.lastSide && this.elapsed-this.lastBeat>=.35){
-      this.lastSide=side;this.lastBeat=this.elapsed;this.beats++;this.events.push("beat");
-      if(this.beats===8){this.status="win";this.events.push("win");return;}
+  dance(dt,input){
+    const pulse=Math.floor(this.elapsed/.5);
+    if(pulse!==this.pulse){
+      this.pulse=pulse;
+      this.events.push("rhythm");
+    }
+    const cue=danceCue(this.beats,input.seated);
+    const side=input.moves ? input.moves[cue.move] : input.dance;
+    if(side!==cue.side || this.elapsed-this.lastBeat<.36){
+      this.beatHold=0;
+      this.beatFrame=null;
+    }else{
+      this.beatHold+=dt;
+      this.beatFrame??=input.frame;
+      const fresh=!input.moves || input.frame!==this.beatFrame;
+      if(this.beatHold>=.14 && fresh){
+        this.lastBeat=this.elapsed;
+        this.cueStarted=this.elapsed;
+        this.beats++;
+        this.beatHold=0;
+        this.beatFrame=null;
+        this.events.push("beat");
+        if(this.beats===8){this.status="win";this.events.push("win");return;}
+      }
     }
     if(this.elapsed>=30)this.end("축제의 여덟 박을 다시 이어 보세요.");
   }
 }
-
