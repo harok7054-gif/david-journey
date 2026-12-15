@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>다윗의 여정 · 세계로교회 대학부</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./style.css"></head>
+<body><main id="board">
+<header><div class="brand"><i class="stripes"></i><span>세계로교회 대학부</span></div><div class="headinfo" id="headinfo">크리스마스 부스</div>
+<nav><button id="audio" aria-label="소리 켜기" title="소리 전환">소리 꺼짐</button><button id="pause" hidden>일시정지</button><button id="full" title="전체 화면 (F)">⛶ 전체 화면</button></nav></header>
+<section id="home">
+<div class="hero"></div><div class="intro"><div class="series"><i></i> 영적 황제, 다윗</div>
+<h1>다윗의<br><em>여정</em></h1><p>말씀을 고르고, 창을 피하고,<br>다윗과 함께 춤추세요.</p>
+<div class="startrow"><button class="primary" id="camera">웹캠으로 시작 <b>›</b></button><button id="keyboard" class="textbtn">키보드로 체험 ›</button></div>
+</div><div class="chapterlist"><span><b>01</b> 말씀 대결</span><span><b>02</b> 사울의 창</span><span><b>03</b> 언약궤 축제</span></div></section>
+<section id="playarea" hidden><div id="stageview"><canvas id="world" width="1280" height="540" aria-label="밀빛 다윗을 조종하는 게임 무대"></canvas>
+<div class="stageflag"><span id="chaptercount"></span><h2 id="stagetitle"></h2></div><div class="meters"><div id="hp" aria-label="남은 하트"></div><span id="clock"></span></div><div id="toast" role="status"></div></div>
+<div id="dock"><div class="copy"><small id="reference"></small><strong id="prompt"></strong><p id="hint"></p></div><div id="answers"><div class="choice" id="choice0"><small>왼손</small><b></b></div><div class="choice" id="choice1"><small>오른손</small><b></b></div></div><div id="beatbar" hidden></div></div></section>
+<div id="overlay" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+<div id="eyebrow" class="series"></div><h2 id="panelTitle"></h2><p id="panelText"></p>
+<div id="cameraUI" hidden><div class="preview"><video id="video" autoplay muted playsinline></video><canvas id="guide"></canvas></div><div class="calrow"><span id="visionStatus" role="status"></span><label><input id="seated" type="checkbox"> 앉아서 진행</label></div><div class="calmeter"><i id="calfill"></i></div></div>
+<div class="panelbtns" id="panelbtns"></div></section></div>
+<aside id="foot"><span id="footerLeft">영적 황제, 다윗</span><span id="footerRight">세계로교회 크리스마스</span></aside>
+</main><script type="module" src="./app.js"></script></body></html>

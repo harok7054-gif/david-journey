@@ -1,0 +1,154 @@
+import {clamp,point,mix,distance} from "./engine.js";
+
+// Front-view pivots from the approved character turnaround, in source pixels.
+const forms=[
+ {s:.79,j:[[282,181],[244,252],[321,252],[219,303],[346,303],[205,365],[363,365],[254,381],[307,381],[246,449],[320,449],[243,505],[327,505]],
+ head:[218,127,344,231],trunk:[[243,233],[265,230],[286,238],[310,225],[335,229],[355,247],[354,268],[340,280],[326,298],[321,322],[345,421],[327,430],[285,439],[223,424],[243,341],[246,315],[238,297],[247,278]],
+ colors:["#f7c55f","#795133","#4b6097"]},
+ {s:.68,j:[[282,606],[238,682],[324,680],[215,743],[350,739],[199,806],[366,807],[251,796],[308,796],[243,887],[323,887],[243,945],[325,945]],
+ head:[222,552,344,653],trunk:[[230,653],[261,645],[284,660],[313,645],[344,650],[358,672],[339,688],[331,720],[326,751],[346,844],[338,861],[270,869],[223,851],[240,785],[238,753],[234,722],[190,740],[196,711],[216,676]],
+ colors:["#e99157","#785034","#475c93"]},
+ {s:.77,j:[[282,1048],[240,1139],[326,1139],[217,1192],[351,1192],[194,1256],[372,1256],[250,1281],[312,1281],[243,1343],[321,1343],[243,1420],[328,1420]],
+ head:[223,994,344,1101],colors:["#fff1cc","#bc8e46","#4c6099"]}
+];
+const ids=[0,5,6,7,8,9,10,11,12,13,14,15,16];
+forms.forEach(f=>{const k=[];ids.forEach((id,n)=>k[id]=point(...f.j[n]));f.p=k;});
+const mid=(j,a,b)=>mix(j[a],j[b],.5);
+function from(a,v,refA,refB,len,aspect=1){
+  let dx=(v.x-refA.x)*aspect,dy=v.y-refA.y;
+  if(!Number.isFinite(dx+dy)||Math.hypot(dx,dy)<.006){dx=refB.x;dy=refB.y;}
+  const d=Math.hypot(dx,dy)||1;return point(a.x+len*dx/d,a.y+len*dy/d);
+}
+export function rig(stage,move,live,aspect=1,seated=false,keyboard={},score=0){
+  const f=forms[stage],q=f.p,s=f.s;
+  const center=[245+score*17,640,372][stage]+[75,485,95][stage]*move;
+  const baseHip=mid(q,11,12),floorY=[508,508,510][stage];
+  const hipY=floorY-(Math.max(q[15].y,q[16].y)-baseHip.y+26)*s;
+  const j=[];
+  for(const i of ids)j[i]=point(center+(q[i].x-baseHip.x)*s,hipY+(q[i].y-baseHip.y)*s);
+  if(live){
+    const sh=mid(live,5,6),hp=mid(live,11,12);
+    const neck=from(point(center,hipY),sh,hp,point(0,-1),distance(mid(q,5,6),baseHip)*s,aspect);
+    const rotation=clamp(Math.atan2((live[6].y-live[5].y),(live[6].x-live[5].x)*aspect),-.61,.61);
+    const half=distance(q[5],q[6])*s*.5;
+    for(const side of [-1,1]){const i=side<0?5:6;j[i]=point(neck.x+side*half*Math.cos(rotation),neck.y+side*half*Math.sin(rotation));}
+    const tilt=clamp(Math.atan2((live[12].y-live[11].y),(live[12].x-live[11].x)*aspect),-.4,.4);
+    const hx=distance(q[11],q[12])*s/2;
+    j[11]=point(center-hx*Math.cos(tilt),hipY-hx*Math.sin(tilt));j[12]=point(center+hx*Math.cos(tilt),hipY+hx*Math.sin(tilt));
+    const bones=[[5,7],[6,8],[7,9],[8,10],...(seated?[]:[[11,13],[12,14],[13,15],[14,16]])];
+    for(const [a,b] of bones)j[b]=from(j[a],live[b],live[a],point(q[b].x-q[a].x,q[b].y-q[a].y),distance(q[a],q[b])*s,aspect);
+  }else{
+    const sway=keyboard.sway||0;
+    for(const i of [5,6]){j[i].x+=sway*12;j[i].y+=sway*(i===5?5:-5);}
+    for(const [side,arm,elbow,wrist] of [[-1,5,7,9],[1,6,8,10]]){
+      const raised=keyboard[side<0?"left":"right"],a=j[arm];
+      if(raised){j[elbow]=point(a.x+side*37,a.y-22);j[wrist]=point(a.x+side*55,a.y-64);}
+      else if(sway){j[elbow]=point(a.x+side*29+sway*23,a.y+17);j[wrist]=point(a.x+side*38+sway*58,a.y-7);}
+    }
+  }
+  const neck=mid(j,5,6),hip=mid(j,11,12),srcNeck=mid(q,5,6),len=(srcNeck.y-q[0].y)*s;
+  const v=point(neck.x-hip.x,neck.y-hip.y),l=Math.hypot(v.x,v.y)||1;
+  j[0]=point(neck.x+v.x/l*len,neck.y+v.y/l*len);
+  return j;
+}
+function stroke(c,a,b,width,color){c.strokeStyle=color;c.lineWidth=width;c.lineCap="round";c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}
+function poly(c,pts,fill,outline="#291e1a",line=2.5){
+  c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();c.fillStyle=fill;c.fill();if(outline){c.lineJoin="round";c.lineWidth=line;c.strokeStyle=outline;c.stroke();}
+}
+function cutout(sheet,rect){
+  const [x,y,x2,y2]=rect,w=x2-x,h=y2-y,canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext("2d");ctx.drawImage(sheet,x,y,w,h,0,0,w,h);
+  const im=ctx.getImageData(0,0,w,h),a=im.data,seen=new Uint8Array(w*h),queue=[];
+  function add(i){
+    if(i<0 || i>=seen.length || seen[i])return;
+    seen[i]=1;const p=i*4,lo=Math.min(a[p],a[p+1],a[p+2]),hi=Math.max(a[p],a[p+1],a[p+2]);
+    if(lo<222 || hi-lo>20)return;
+    a[p+3]=0;queue.push(i);
+  }
+  for(let t=0;t<w;t++){add(t);add((h-1)*w+t);}
+  for(let t=0;t<h;t++){add(t*w);add(t*w+w-1);}
+  for(let k=0;k<queue.length;k++){
+    const i=queue[k];if(i%w)add(i-1);if(i%w<w-1)add(i+1);add(i-w);add(i+w);
+  }
+  ctx.putImageData(im,0,0);return canvas;
+}
+export class Character {
+  constructor(sheet){
+    this.sheet=sheet;this.heads=forms.map(f=>cutout(sheet,f.head));
+    this.handRects=[[191,362,227,413],[344,359,380,413]];
+    this.hands=this.handRects.map(r=>cutout(sheet,r));
+    this.shoeRects=[[200,492,265,537],[305,492,372,537]];
+    this.shoes=this.shoeRects.map(r=>cutout(sheet,r));
+  }
+  paint(c,j,stage,beats=0,clock=0){
+    const f=forms[stage],q=f.p,s=f.s,ink="#291e1a",skin="#fbd6a6",shade="#ce9868";
+    const neck=mid(j,5,6),hip=mid(j,11,12),srcHip=mid(q,11,12);
+    const axial=Math.atan2(neck.x-hip.x,hip.y-neck.y);
+    const loc=(x,y)=>point(x,y);
+    const bone=(a,b,w,fill)=>{stroke(c,a,b,w+4,ink);stroke(c,a,b,w,fill);};
+    const limb=(a,b,end,w,fill)=>bone(mix(a,b,.03),mix(a,b,end),w,fill);
+    const fabric=(vertices,offset=0)=>{
+      c.save();c.translate(0,offset);c.beginPath();
+      vertices.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
+      c.drawImage(this.sheet,170,1088,222,329,170,1088,222,329);c.restore();
+    };
+    c.save();
+    c.fillStyle="rgba(42,34,48,.24)";c.beginPath();c.ellipse(hip.x,Math.min(525,Math.max(j[15].y,j[16].y)+14),55,7,0,0,2*Math.PI);c.fill();
+    function aligned(fn){c.save();c.translate(hip.x,hip.y);c.rotate(axial);c.scale(s,s);c.translate(-srcHip.x,-srcHip.y);fn();c.restore();}
+    if(stage===1 || (stage===2 && beats<8))aligned(()=>{
+      const drift=stage===2?beats*7+Math.sin(clock*5)*(beats+2):8;
+      const x=srcHip.x,y=srcHip.y;
+      poly(c,[loc(x-55,y-133),loc(x+49,y-128),loc(x+60+drift,y+53-drift*.5),loc(x+29+drift,y+91-drift),loc(x-55+drift*.25,y+68)],f.colors[2]);
+      for(let k=0;k<3;k++)stroke(c,loc(x+26+drift,y+79-drift-k*8),loc(x+58+drift,y+53-drift*.5-k*8),4,"#fff0c8");
+    });
+    for(const [a,b,d,sgn] of [[11,13,15,-1],[12,14,16,1]]){
+      bone(j[a],j[b],22,skin);bone(j[b],j[d],16,stage===1?"#f6e7c6":skin);
+      if(stage===1)for(let n=1;n<=4;n++){const p=mix(j[b],j[d],n/5);stroke(c,loc(p.x-6,p.y+2),loc(p.x+7,p.y-2),1.6,"#8c795e");}
+      const ankle=j[d];
+      const shoe=sgn<0?0:1,rect=this.shoeRects[shoe],anchor=shoe===0?243:327;
+      c.save();c.translate(ankle.x,ankle.y);c.rotate(Math.max(-.37,Math.min(.37,(ankle.x-j[b].x)/52)));
+      c.scale(s*.88,s*.88);c.drawImage(this.shoes[shoe],rect[0]-anchor,rect[1]-505);c.restore();
+    }
+    for(const [a,b,d] of [[5,7,9],[6,8,10]]){
+      bone(j[a],j[b],18,skin);bone(j[b],j[d],14,skin);limb(j[a],j[b],stage===2?.80:.52,stage===2?29:24,f.colors[0]);
+      limb(mix(j[b],j[d],.64),j[d],.50,15,stage===2?"#f2cb71":"#9a683d");
+      const palm=mix(j[b],j[d],1.09);bone(j[d],palm,14,skin);
+      stroke(c,loc(palm.x-2,palm.y),loc(palm.x+3,palm.y+3),1.25,shade);
+      if(stage===2){
+        const end=mix(j[b],j[d],.42),mag=distance(j[a],end)||1,px=-(end.y-j[a].y)/mag,py=(end.x-j[a].x)/mag;
+        const edge=(p,d)=>loc(p.x+px*d,p.y+py*d);
+        poly(c,[edge(j[a],-9),edge(end,-18),edge(end,18),edge(j[a],9)],"#fff0cf");
+        const hem=mix(j[a],end,.87);
+        stroke(c,edge(hem,-16),edge(hem,16),1.8,"#b9915c");
+      }
+    }
+    aligned(()=>{
+      if(stage<2){
+        c.save();c.beginPath();f.trunk.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
+        const y=f.trunk[0][1]-15,bottom=Math.max(...f.trunk.map(p=>p[1]))+4;
+        c.drawImage(this.sheet,180,y,194,bottom-y,180,y,194,bottom-y);c.restore();
+      }else{
+        poly(c,[loc(238,1115),loc(266,1098),loc(309,1098),loc(334,1117),loc(323,1200),loc(360,1398),loc(317,1410),loc(268,1412),loc(209,1400),loc(239,1200)],"#fff0cb");
+        poly(c,[loc(241,1212),loc(324,1204),loc(325,1220),loc(236,1228)],"#e7b74e");
+        poly(c,[loc(297,1212),loc(314,1210),loc(325,1327),loc(302,1338)],"#f4c75a");
+        stroke(c,loc(246,1289),loc(232,1390),2,"#bda27f");
+        fabric([[249,1176],[272,1170],[301,1166],[321,1157],[325,1178],[325,1208],[332,1270],[343,1338],[359,1397],[352,1407],[319,1411],[290,1414],[255,1412],[215,1406],[210,1401],[221,1346],[232,1273],[239,1226],[241,1192]]);
+        if(beats<8){
+          const drop=Math.max(0,beats-5)*13;
+          fabric([[181,1196],[185,1160],[199,1138],[201,1116],[221,1109],[230,1097],[249,1091],[266,1096],[281,1104],[300,1097],[312,1093],[327,1097],[345,1106],[354,1119],[368,1139],[363,1151],[340,1148],[314,1157],[291,1165],[261,1170],[237,1179],[207,1186]],drop);
+        }
+      }
+    });
+    // Forearms cross in front of the tunic when a participant folds or raises their arms.
+    for(const [side,elbow,wrist] of [[0,7,9],[1,8,10]]){
+      const a=j[elbow],b=j[wrist],angle=Math.atan2(b.y-a.y,b.x-a.x)-Math.PI/2;
+      bone(mix(a,b,stage===2?.36:.04),b,13,skin);limb(mix(a,b,.63),b,.58,15,stage===2?"#dfb761":"#94663d");
+      const rect=this.handRects[side],anchor=side===0?207:362;
+      c.save();c.translate(b.x,b.y);c.rotate(angle);c.scale(s*.75,s*.75);
+      c.drawImage(this.hands[side],rect[0]-anchor,rect[1]-365);c.restore();
+    }
+    const hh=this.heads[stage],[x,y]=f.head;
+    c.save();c.translate(j[0].x,j[0].y);c.rotate(axial*.8);c.scale(s,s);c.drawImage(hh,x-q[0].x,y-q[0].y);c.restore();c.restore();
+  }
+}
+
