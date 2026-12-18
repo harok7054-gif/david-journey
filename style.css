@@ -44,3 +44,49 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 .calmeter i{transition:width .08s linear;background:#297562}
 #toast{white-space:nowrap}
 #beatbar i:nth-child(2n){margin-right:.35cqw}
+
+/* Keep the full reference, two lines of question text and the action hint on screen. */
+.copy small,.copy p{display:block;font-size:1.22cqw;line-height:1.48}
+.copy strong{line-height:1.33;margin:.2cqw 0}
+.copy p{font-weight:600;color:#344056}
+.choice{flex-direction:column;gap:.14cqw}
+.choice small{font-size:1.3cqw;font-weight:bold}
+.choice b.long{font-size:1.72cqw}
+.choice b{max-width:100%;overflow-wrap:anywhere;line-height:1.15}
+.panel p{overflow-wrap:anywhere}
+.panel h2{font-size:3.06cqw}
+#admin{border-color:#d6b474;color:#ffda92}
+#settings{height:86.7%;background:#fbf3de;color:#26334a;display:flex;flex-direction:column;font-size:1.1cqw}
+.settingsNav,.settingsActions,.trackTools,#tracks>div{display:flex;align-items:center;gap:1cqw;flex:none}
+.settingsNav{padding:.7cqw 3.2cqw;background:#233453;gap:1.8cqw}
+.settingsNav [data-page]{background:transparent;color:#d8dfeb;border:0;border-bottom:.22cqw solid transparent;padding:.6cqw .15cqw;font-size:1.3cqw;font-weight:bold}
+.settingsNav [aria-pressed=true]{border-color:#ffce72;color:#ffda8c}
+#backHome{margin-left:auto}
+#settings .secondary,#settings .primary{font-size:1.12cqw;padding:.58cqw 1.1cqw;white-space:nowrap}
+#settings>:is(section,article){flex:1;min-height:0;display:flex;flex-direction:column;padding:1.2cqw 3.2cqw}
+.settingIntro{display:flex;align-items:baseline;gap:1.7cqw;margin-bottom:1cqw}
+#settings h2{font-family:"함초롬바탕",Batang,serif;font-size:2cqw;letter-spacing:-.055em}
+#settings p{line-height:1.6}
+#quizForm,#trackControls{flex:1;min-height:0;display:flex;flex-direction:column}
+#quizFields,#tracks,#manualPage{flex:1;overflow-y:auto;min-height:0}
+#quizFields{display:flex;flex-direction:column;justify-content:space-between;gap:.35cqw;padding:.3cqw}
+#quizFields fieldset{display:grid;grid-template-columns:2.6cqw 1.8fr 1fr 3fr 1fr 1fr 7.2cqw;align-items:center;gap:.8cqw;border:0;border-bottom:1px solid #c8bb9e;padding:0 0 .7cqw;margin:0;min-width:0}
+#quizFields legend{float:left;color:#86572c;font-weight:bold;font-size:1.28cqw;padding:0}
+#quizFields label{display:block;font-weight:600;font-size:1cqw;min-width:0;position:relative;line-height:1.55}
+#quizFields input,#quizFields select{display:block;width:100%;font:inherit;font-size:1.08cqw;font-weight:500;padding:.36cqw .55cqw;border:1px solid #a29b8a;border-radius:.25cqw;background:#fffdf7;color:#152844;height:2.65cqw}
+#quizFields input[name=line]{padding-right:4.8cqw}
+#quizFields label .secondary{position:absolute;right:.25cqw;bottom:.3cqw;font-size:.95cqw;padding:.28cqw .45cqw;line-height:1.35}
+.settingsActions{margin-top:.9cqw;min-height:3.6cqw;color:#255844;font-weight:bold}
+.settingsActions span{max-height:4cqw;overflow:auto;overflow-wrap:anywhere}
+#musicPage .settingIntro{display:block}
+#musicPage h2{margin-bottom:.5cqw}
+.trackTools{padding:.65cqw 0 1.1cqw;border-bottom:1px solid #c8bb9e}
+#trackCount{font-size:1.23cqw;color:#215c4a;font-weight:bold}
+#tracks{padding:.8cqw .4cqw}
+#tracks>div{border-bottom:1px solid #d7ccb3;padding:.55cqw 0}
+#tracks b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tracks input{accent-color:#286749;width:1.25cqw;height:1.25cqw;vertical-align:middle}
+#previewSong{max-height:4cqw;min-width:24cqw}
+#settings #manualPage{display:block;padding:1.8cqw 8cqw 3cqw;font-size:1.25cqw}
+#manualPage h3{margin:2cqw 0 .8cqw;border-top:1px solid #c8bb9e;padding-top:1cqw;color:#80542e;font-size:1.53cqw}
+#manualPage p{margin:.5cqw 0}

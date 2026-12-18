@@ -1,11 +1,32 @@
 export const chapters = ["골리앗과 말씀 대결", "사울의 창 피하기", "언약궤 축제의 춤"];
 export const questions = [
-  {verse:43, who:"골리앗", line:"네가 나를 □로 여기고", answers:["개","사자"], correct:0},
-  {verse:44, who:"골리앗", line:"공중의 □들과 들짐승들에게 주리라", answers:["별","새"], correct:1},
-  {verse:45, who:"다윗", line:"나는 □의 여호와의 이름", answers:["만군","만민"], correct:0},
-  {verse:46, who:"다윗", line:"너를 내 □에 넘기시리니", answers:["발","손"], correct:1},
-  {verse:47, who:"다윗", line:"전쟁은 □께 속한 것인즉", answers:["여호와","사울"], correct:0}
+  {reference:"사무엘상 17장 43절", who:"골리앗", line:"네가 나를 □로 여기고", answers:["개","사자"], correct:0},
+  {reference:"사무엘상 17장 44절", who:"골리앗", line:"공중의 □들과 들짐승들에게 주리라", answers:["별","새"], correct:1},
+  {reference:"사무엘상 17장 45절", who:"다윗", line:"나는 □의 여호와의 이름", answers:["만군","만민"], correct:0},
+  {reference:"사무엘상 17장 46절", who:"다윗", line:"너를 내 □에 넘기시리니", answers:["발","손"], correct:1},
+  {reference:"사무엘상 17장 47절", who:"다윗", line:"전쟁은 □께 속한 것인즉", answers:["여호와","사울"], correct:0}
 ];
+export const quizLimits={reference:22,who:10,line:36,answer:6};
+export function validateQuiz(items){
+  if(!Array.isArray(items) || items.length!==questions.length)throw Error("문제는 5개가 필요합니다.");
+  return Array.from(items,(q,i)=>{
+    const invalid=msg=>{throw Error((i+1)+"번 · "+msg);};
+    const field=(value,key,label)=>{
+      const clean=typeof value==="string"?value.normalize("NFC").trim():"";
+      if(!clean || clean.length>quizLimits[key] || /[\u0000-\u001f\u007f]/.test(clean))
+        invalid(label+" 항목에 1~"+quizLimits[key]+"자를 입력하세요.");
+      return clean;
+    };
+    const reference=field(q?.reference,"reference","출처"),who=field(q.who,"who","말한 사람");
+    const line=field(q.line,"line","문제");
+    if(line.split("□").length!==2 || line==="□")invalid("문장 안에 빈칸 □를 한 개 넣으세요.");
+    if(!Array.isArray(q.answers) || q.answers.length!==2 || ![0,1].includes(q.correct))
+      invalid("두 보기와 정답 한 쪽을 선택하세요.");
+    const answers=Array.from(q.answers,v=>field(v,"answer","보기"));
+    if(answers[0]===answers[1] || answers.some(a=>a.includes("□")))invalid("빈칸 없이 다른 보기 두 개를 입력하세요.");
+    return {reference,who,line,answers,correct:q.correct};
+  });
+}
 export const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x));
 export const point = (x,y) => ({x,y});
 export const mix = (a,b,t) => point(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
@@ -86,23 +107,38 @@ export function giftAt(g) {
 }
 export class Journey {
   constructor(){this.begin();}
-  begin(){this.stage=0;this.status="play";this.life=3;this.score=0;this.index=0;this.beats=0;this.events=[];this.enter(0);}
+  begin(quiz=questions){
+    this.questions=validateQuiz(quiz);
+    this.life=3;this.score=0;this.index=0;this.enter(0);
+  }
   enter(stage){
+    this.practice=stage===0?"lower":null;
+    this.events=[];
     this.stage=stage;this.status="play";this.elapsed=0;this.feedback=null;this.feedbackTime=0;this.questionTime=0;
     this.hold=0;this.hand=-1;this.release=true;this.neutralTime=0;this.spears=[];this.gift=null;
     this.waveIndex=0;this.giftIndex=0;this.invul=0;this.lastBeat=-1;this.beats=0;this.reason="";
     this.beatHold=0;this.cueStarted=0;this.beatFrame=null;this.pulse=-1;
   }
+  retry(){
+    if(this.stage===0){this.begin(this.questions);return;}
+    if(this.stage===1)this.life=3;
+    this.enter(this.stage);
+  }
+  resetInput(){
+    this.hold=0;this.hand=-1;this.beatHold=0;this.beatFrame=null;
+    this.release=true;this.neutralTime=0;
+    if(this.practice==="choose")this.practice="lower";
+  }
   end(reason){this.status="fail";this.reason=reason;this.events.push("fail");}
   answer(side){
-    const q=questions[this.index],ok=q.correct===side;
+    const q=this.questions[this.index],ok=q.correct===side;
     if(ok)this.score++;else this.life--;
     this.feedback={ok,side};this.feedbackTime=1.45;this.hold=0;this.hand=-1;
     this.events.push(ok?"yes":"no");
   }
   tick(dt,input,rig){
     if(this.status!=="play")return;
-    this.elapsed+=dt;
+    if(!this.practice)this.elapsed+=dt;
     if(this.stage===0)this.quiz(dt,input);
     else if(this.stage===1)this.dodge(dt,rig);
     else this.dance(dt,input);
@@ -112,18 +148,29 @@ export class Journey {
       this.feedbackTime-=dt;
       if(this.feedbackTime>0)return;
       if(this.life<=0){this.end("세 번째 오답이에요.");return;}
-      if(this.index===4){this.status="between";return;}
+      if(this.index===this.questions.length-1){this.status="between";return;}
       this.index++;this.feedback=null;this.questionTime=0;this.release=true;this.neutralTime=0;
     }
-    this.questionTime+=dt;
-    if(input.hand===-1){
-      this.neutralTime+=dt;
-      if(this.neutralTime>=.16)this.release=false;
-    } else this.neutralTime=0;
-    if(!this.release && (input.hand===0 || input.hand===1)){
+    // Never carry the calibration pose, a practice choice or a held key into a timed answer.
+    if(this.release){
+      this.neutralTime=input.hand===-1 && input.lowered!==false?this.neutralTime+dt:0;
+      if(this.neutralTime>=.16){
+        this.release=false;
+        if(this.practice==="lower")this.practice="choose";
+        else if(this.practice==="release")this.practice=null;
+      }
+      return;
+    }
+    if(!this.practice)this.questionTime+=dt;
+    if(input.hand===0 || input.hand===1){
       if(input.hand!==this.hand)this.hold=0;
       this.hand=input.hand;this.hold+=dt;
-      if(this.hold>=.60){this.answer(this.hand);return;}
+      if(this.hold>=.60){
+        if(this.practice){
+          this.practice="release";this.resetInput();this.events.push("practice");
+        }else this.answer(this.hand);
+        return;
+      }
     } else {this.hold=0;this.hand=-1;}
     if(this.questionTime>=12)this.answer(-1);
   }

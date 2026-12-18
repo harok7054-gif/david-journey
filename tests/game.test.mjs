@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Journey,danceCue,giftAt,spearAt,waves,questions} from "../engine.js";
+import {Journey,danceCue,giftAt,spearAt,waves,questions,validateQuiz} from "../engine.js";
 import {rig,danceRig} from "../character.js";
 import {valid,actions,baseline,rightRaised,unpack} from "../pose.js";
 import {PlayerLock} from "../tracking.js";
@@ -23,6 +23,70 @@ function enrolled(){
 function tick(g,seconds,input={hand:-1},j=rig(1,0,null)){
   for(let n=0;n<Math.round(seconds*60);n++)g.tick(1/60,input,j);
 }
+function practice(g){
+  tick(g,.2);tick(g,.65,{hand:0});tick(g,.2);
+  assert.equal(g.practice,null);
+}
+
+test("Practice never spends time or a heart and needs neutral, one deliberate choice and release",()=>{
+  const g=new Journey();
+  tick(g,20,{hand:1});assert.equal(g.practice,"lower");
+  const {j}=person();j[10].y=j[6].y;
+  tick(g,2,actions(j,baseline(j),false));assert.equal(g.practice,"lower");
+  tick(g,15);assert.equal(g.practice,"choose");
+  tick(g,14,{hand:2});
+  for(let i=0;i<30;i++)tick(g,.5,{hand:i%2});
+  assert.equal(g.practice,"choose");
+  tick(g,16,{hand:0});assert.equal(g.practice,"release");
+  assert.deepEqual([g.life,g.index,g.score,g.elapsed,g.questionTime,g.feedback],[3,0,0,0,0,null]);
+  tick(g,.2);assert.equal(g.practice,null);
+  tick(g,11.8);assert.equal(g.life,3);
+  tick(g,.3);assert.equal(g.life,2);
+  assert.deepEqual(g.feedback,{ok:false,side:-1});
+});
+
+test("Resetting input discards a partial gesture without resetting the quiz clock or reusing a raised hand",()=>{
+  const g=new Journey();practice(g);
+  tick(g,4);tick(g,.5,{hand:0});
+  const time=g.questionTime;
+  g.resetInput();tick(g,15,{hand:1});
+  assert.equal(g.questionTime,time);assert.equal(g.feedback,null);
+  tick(g,.2);tick(g,.61,{hand:0});
+  assert.equal(g.score,1);
+  tick(g,15,{hand:0});
+  assert.deepEqual([g.index,g.questionTime,g.life],[1,0,3]);
+});
+
+test("Only compatible five-question sets are accepted and each run owns a snapshot",()=>{
+  for(const bad of [null,{},[],questions.slice(1),[...questions,questions[0]],Array(5)])
+    assert.throws(()=>validateQuiz(bad));
+  for(const patch of [{line:"없음"},{line:"□ 두 □"},{reference:" "},{who:" "},{answers:["하나"]},
+    {answers:["같은"," 같은 "]},{correct:2},{correct:"0"},{answers:["가".repeat(7),"나"]},{line:"□"+"가".repeat(36)}]){
+    const items=structuredClone(questions);Object.assign(items[1],patch);
+    assert.throws(()=>validateQuiz(items),/2번/);
+  }
+  const quiz=structuredClone(questions);
+  quiz[0]={reference:"  연습  ",who:"진행자",line:"새로운 □",answers:["보기","문제"],correct:1};
+  const g=new Journey();g.begin(quiz);practice(g);
+  quiz[0].correct=0;quiz[0].answers[1]="변경";
+  tick(g,.65,{hand:1});
+  assert.equal(g.score,1);assert.equal(g.questions[0].reference,"연습");
+  assert.equal(g.questions[0].answers[1],"문제");
+  g.retry();assert.equal(g.questions[0].correct,1);assert.equal(g.practice,"lower");
+  g.begin();assert.deepEqual(g.questions,questions);
+});
+
+test("Stage retries clear hazards and beats without losing completed stages, new participant starts clean",()=>{
+  const g=new Journey();g.score=4;g.index=4;g.life=1;g.enter(1);
+  tick(g,12);assert.equal(g.status,"fail");
+  g.retry();
+  assert.deepEqual([g.stage,g.elapsed,g.life,g.score,g.waveIndex,g.spears.length,g.gift,g.events.length],[1,0,3,4,0,0,null,0]);
+  g.life=2;g.enter(2);
+  tick(g,.25,{dance:-1});tick(g,31);
+  assert.equal(g.status,"fail");g.retry();
+  assert.deepEqual([g.stage,g.beats,g.life,g.score,g.elapsed,g.beatHold,g.pulse],[2,0,2,4,0,0,-1]);
+  g.begin();assert.deepEqual([g.stage,g.score,g.life,g.index,g.beats,g.practice],[0,0,3,0,0,"lower"]);
+});
 
 test("Right hand alone selects the off-centre volunteer, never the crowd by default",()=>{
   const t=new PlayerLock();
@@ -76,11 +140,12 @@ test("At most two weak secondary joints, seated fallback and sensitivity",()=>{
 test("Five questions, no double answers, three hearts and a timed pass",()=>{
   const g=new Journey();
   tick(g,.8,{hand:1});assert.equal(g.feedback,null);
+  practice(g);
   for(let n=0;n<5;n++){
     tick(g,.25);tick(g,.72,{hand:n<2?1-questions[n].correct:questions[n].correct});tick(g,1.55);
   }
   assert.equal(g.score,3);assert.equal(g.life,1);assert.equal(g.status,"between");
-  g.begin();tick(g,44);assert.equal(g.status,"fail");
+  g.begin();practice(g);tick(g,44);assert.equal(g.status,"fail");
 });
 
 test("Increasing wave count and speed, paired lanes with an available escape, 30s finish",()=>{

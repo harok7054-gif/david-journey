@@ -16,7 +16,8 @@ try {
     exit 1
 }
 $types = @{'.html'='text/html; charset=utf-8';'.js'='text/javascript; charset=utf-8';'.mjs'='text/javascript; charset=utf-8';'.css'='text/css; charset=utf-8';'.txt'='text/plain; charset=utf-8';'.png'='image/png';'.wasm'='application/wasm';'.onnx'='application/octet-stream'}
-$top = @('index.html','style.css','app.js','pose.js','camera.js','tracking.js','pose-worker.js','engine.js','scene.js','character.js','game-id.txt')
+$types['.md'] = 'text/plain; charset=utf-8'
+$top = @('index.html','style.css','app.js','pose.js','camera.js','tracking.js','pose-worker.js','engine.js','scene.js','character.js','game-id.txt','settings.js','music.js','docs/operator.md')
 Write-Host "David's Journey is running at $gameUrl"
 Write-Host "Keep this window open during play. Press Ctrl+C to stop."
 if (!$NoBrowser) { Start-Process $gameUrl }
@@ -46,7 +47,7 @@ try {
                 }
             }
             $lines = @("HTTP/1.1 $status","Content-Type: $mime","Content-Length: $size",'Cache-Control: no-cache','Cross-Origin-Opener-Policy: same-origin','Cross-Origin-Embedder-Policy: require-corp','X-Content-Type-Options: nosniff','Connection: close','','')
-            $bytes = [Text.Encoding]::ASCII.GetBytes([string]::Join([Environment]::NewLine,$lines))
+            $bytes = [Text.Encoding]::ASCII.GetBytes([string]::Join("`r`n",$lines))
             $stream.Write($bytes,0,$bytes.Length)
             if ($body -and $parts[0] -eq 'GET') { $body.CopyTo($stream) }
         } catch [IO.IOException] { } catch [Net.Sockets.SocketException] { }

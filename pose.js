@@ -62,7 +62,9 @@ export function actions(j,b,seated){
     const step=(feet.x-hip.x-b.feet.x+b.hip.x)/b.width;
     moves.step=spread>.19 ? direction(step,.08) : 0;
   }
-  return {hand:upL&&upR?2:upL?0:upR?1:-1,moves,
+  // A wrist hovering at shoulder height is neither a selection nor a deliberate release.
+  const lowered=j[9].y>j[5].y+.012 && j[10].y>j[6].y+.012;
+  return {hand:upL&&upR?2:upL?0:upR?1:-1,lowered,moves,
     move:clamp(.8*(shift*(seated?1.6:.82)+shoulder*(seated?1.7:.65)),-1,1)};
 }
 

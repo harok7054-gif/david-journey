@@ -1,4 +1,6 @@
-import {Journey,chapters,questions,clamp,danceCue,phaseAt,waves} from "./engine.js";
+import {Journey,chapters,clamp,danceCue,phaseAt,waves} from "./engine.js";
+import {Settings} from "./settings.js";
+import {DancePlayer} from "./music.js";
 import {Character,rig,danceRig} from "./character.js";
 import {Scene} from "./scene.js";
 import {actions,baseline,rightRaised,smoothPose,valid} from "./pose.js";
@@ -7,41 +9,75 @@ import {PlayerLock} from "./tracking.js";
 
 const $=id=>document.getElementById(id);
 const keys=new Set(),game=new Journey(),neutral={hand:-1,move:0,dance:0};
-let mode="key",screen="home",dialog="",scene,prev=performance.now(),automatic=0,rendered="",keyMove=0,tracker=null,live=null,base=null;
+let mode="key",screen="home",dialog="",scene,prev=performance.now(),rendered="",keyMove=0,tracker=null,live=null,base=null;
 let lastGood=0,stats=null,sample=0,missing=false,sound=false,audio=null,toastUntil=0,winDelay=0;
 const vision=new Vision($("video"),onPeople,visionStatus);
+const settings=new Settings(home);
+let sessionTracks=[],trackInfo="",cameraError="";
+const music=new DancePlayer(info=>{trackInfo=info;});
 const loadImage=src=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error("그림 파일을 열 수 없습니다. "+src));i.src=src;});
 function tone(f,d=.12,delay=0){
-  if(!sound || !audio)return;
+  if(!sound || !audio || audio.state==="closed")return;
   const t=audio.currentTime+delay,o=audio.createOscillator(),v=audio.createGain();
   o.type="sine";o.frequency.value=f;v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.085,t+.013);
   v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(audio.destination);o.start(t);o.stop(t+d);
 }
 function toggleAudio(){
   sound=!sound;
-  if(sound){audio??=new AudioContext();audio.resume().catch(()=>{});tone(524);}
+  if(sound){
+    try{audio??=new AudioContext();audio.resume().catch(()=>{});tone(524);}
+    catch{audio=null;}
+  }else audio?.suspend().catch(()=>{});
+  syncMusic();
   $("audio").textContent=sound?"소리 켜짐":"소리 꺼짐";$("audio").setAttribute("aria-label",sound?"소리 끄기":"소리 켜기");
 }
 function note(txt,time=1.5){$("toast").textContent=txt;toastUntil=performance.now()+time*1000;}
-function closePanel(){dialog="";automatic=0;$("overlay").hidden=true;$("cameraUI").hidden=true;keys.clear();}
+function syncMusic(){
+  if(screen!=="play" || game.stage!==2){music.pause();return;}
+  if(game.status!=="play"){if(music.running || music.audio)music.stop();return;}
+  if(sound && !dialog && !missing && !document.hidden)music.resume();
+  else music.pause();
+}
+function closePanel(){
+  dialog="";$("overlay").hidden=true;$("cameraUI").hidden=true;keys.clear();
+  $("pause").hidden=screen!=="play";
+  $("home").inert=false;$("playarea").inert=false;
+  prev=performance.now();
+}
 function panel(kind,tag,title,body,buttons,camera=false){
-  dialog=kind;automatic=0;keys.clear();$("overlay").hidden=false;$("cameraUI").hidden=!camera;
+  dialog=kind;keys.clear();$("overlay").hidden=false;$("cameraUI").hidden=!camera;
+  $("pause").hidden=true;
+  $("home").inert=true;$("playarea").inert=true;
+  music.pause();
   $("eyebrow").textContent=tag;$("panelTitle").textContent=title;$("panelText").textContent=body;
   const row=$("panelbtns");row.replaceChildren();
   buttons.forEach(([name,click,style="secondary"])=>{const b=document.createElement("button");b.textContent=name;b.className=style;b.addEventListener("click",click);row.append(b);});
+  row.firstElementChild?.focus({preventScroll:true});
 }
 function home(){
+  music.stop();sessionTracks=[];trackInfo="";cameraError="";
+  $("admin").hidden=false;$("headinfo").title="";$("seated").checked=false;
+  $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
+  $("calStats").textContent="";stats=null;
   vision.stop();screen="home";mode="key";winDelay=0;game.begin();base=null;live=null;tracker=null;keyMove=0;missing=false;
   closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v2";
   $("footerLeft").textContent="영적 황제, 다윗";$("footerRight").textContent="세계로교회 크리스마스";$("toast").textContent="";
 }
+function newSession(){
+  game.begin(settings.quiz);
+  sessionTracks=settings.store.tracks.slice();
+  winDelay=0;keyMove=0;cameraError="";
+}
 function beginKey(retain=false){
-  vision.stop();mode="key";live=null;tracker=null;missing=false;keyMove=0;game.seated=false;
-  if(!retain)game.begin();
-  play();note("키보드 모드 · 두 방향키를 번갈아 사용하세요.",2.5);
+  if(!retain)newSession();
+  if(live && base && game.stage===1)keyMove=actions(live,base,game.seated).move;
+  vision.stop();mode="key";live=null;base=null;tracker=null;missing=false;game.seated=false;
+  $("headinfo").title="";game.resetInput();
+  play();note("키보드 모드 · 화면 아래 안내를 따라 하세요.",2);
 }
 function play(){
   game.seated=mode==="cam" && tracker.seated;
+  $("admin").hidden=true;$("toast").textContent="";toastUntil=0;
   screen="play";closePanel();$("home").hidden=true;$("playarea").hidden=false;$("pause").hidden=false;
   $("headinfo").textContent=mode==="cam"?"웹캠 · YOLO · 참가자 고정":"키보드 체험";rendered="";prev=performance.now();
   $("footerLeft").textContent=mode==="cam"?($("seated").checked?"웹캠 · 앉은 자세":"웹캠 · 전신 동작"):"키보드 체험";
@@ -49,17 +85,37 @@ function play(){
 }
 function pause(){
   if(screen!=="play" || game.status!=="play" || dialog)return;
+  game.resetInput();
   panel("pause","진행자 메뉴","잠시 멈췄어요","문제와 남은 하트는 그대로 이어집니다.",[
-    ["이어서 하기",()=>{closePanel();prev=performance.now();},"primary"],
-    ...(mode==="cam"?[["참가자 다시 선택",()=>setupCamera(true,true)],["키보드로 이어가기",()=>beginKey(true)]]:[]),
-    ["처음 화면",home,"textbtn"]]);
+    ["이어서 하기",closePanel,"primary"],
+    ...(mode==="cam"?cameraOptions():[]),
+    ["다음 참가자",home,"textbtn"]]);
+}
+function cameraOptions(){
+  return [
+    ...(vision.stream?[["참가자 다시 선택",()=>setupCamera(true,true),"primary"]]:[]),
+    ["카메라 다시 연결",()=>setupCamera(true,false),vision.stream?"secondary":"primary"],
+    ["키보드로 이어가기",()=>beginKey(true)]
+  ];
+}
+function recovery(){
+  game.resetInput();
+  const offline=!vision.stream;
+  panel(offline?"offline":"lost","진행자 메뉴　/　시간 정지",offline?"카메라가 멈췄어요":"참가자를 다시 확인해 주세요",
+    (offline?cameraError:"다른 분은 화면 밖으로, 같은 참가자만 원래 자리로 돌아와 주세요.")+
+    "\n진행 기록을 유지합니다. 다시 선택하면 오른손을 3초 들어 주세요.",
+    [...cameraOptions(),["다음 참가자",home,"textbtn"]]);
 }
 function visionStatus(msg,error=false){
   const friendly={NotAllowedError:"브라우저 주소 옆의 카메라 권한을 허용한 뒤 다시 연결하세요.",NotFoundError:"웹캠을 연결한 뒤 다시 연결하세요.",NotReadableError:"다른 앱의 카메라 사용을 닫은 뒤 다시 연결하세요."};
   $("visionStatus").textContent=friendly[msg]||msg;
-  if(error && screen==="play" && dialog!=="cal"){
-    panel("offline","웹캠 연결","카메라가 멈췄어요",$("visionStatus").textContent,[
-      ["카메라 다시 연결",()=>setupCamera(true,false),"primary"],["키보드로 이어가기",()=>beginKey(true)],["처음 화면",home,"textbtn"]]);
+  if(error){
+    cameraError=$("visionStatus").textContent;
+    if(screen==="play" && game.status==="play")recovery();
+    if(screen==="cal"){
+      $("calfill").style.width="0%";$("holdTime").textContent="멈춤";
+      $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
+    }
   }
 }
 function resetTracking(){
@@ -75,14 +131,15 @@ function resetTracking(){
 }
 async function setupCamera(retain=false,reuse=false){
   mode="cam";
-  if(!retain)game.begin();
+  if(!retain)newSession();
+  cameraError="";$("admin").hidden=true;
   screen="cal";resetTracking();
   $("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;
   panel("cal","참가자 선택　/　YOLO","오른손을 3초간 들어 주세요",
     "참가자 한 분만 오른손을 어깨 위로 들고 왼손은 내려 주세요.",[
     ["카메라 다시 연결",()=>setupCamera(retain,false),"secondary"],
     [retain?"키보드로 이어가기":"키보드로 체험",()=>beginKey(retain),"textbtn"],
-    ["처음 화면",home,"textbtn"]],true);
+    [retain?"다음 참가자":"처음 화면",home,"textbtn"]],true);
   if(reuse && vision.stream)return;
   visionStatus("카메라를 준비하고 있습니다.");
   try{await vision.start();}
@@ -99,9 +156,11 @@ function reportFrame(people,person,ms,latency){
   $("headinfo").title=report+"　추론 "+Math.round(ms)+" ms · 전체 "+Math.round(latency)+" ms";
 }
 function onPeople(people,ms,latency,capturedAt){
-  if(!tracker || mode!=="cam" || screen==="home" || document.hidden)return;
+  if(!tracker || mode!=="cam" || screen==="home" || document.hidden || dialog==="lost" || missing==="confirm")return;
   const now=performance.now();
+  if(screen==="play" && now-lastGood>1500){missing="confirm";return;}
   const frame=tracker.update(people,capturedAt);
+  if(screen==="play" && tracker.needConfirmation){missing="confirm";return;}
   const {person,phase,progress}=frame;
   const candidate=person??people.find(p=>rightRaised(p.j))??people[0];
   reportFrame(people,candidate,ms,latency);
@@ -117,9 +176,8 @@ function onPeople(people,ms,latency,capturedAt){
     visionStatus(instructions[phase]);
     if(phase!=="locked")return;
     base=baseline(person.j);live=person.j;lastGood=now;
-    game.release=true;game.neutralTime=0;game.hold=0;game.hand=-1;
-    game.beatHold=0;game.beatFrame=null;
-    play();note("참가자 고정 완료 · 두 손을 먼저 내려 주세요.",2);
+    game.resetInput();
+    play();note(game.stage===0?"참가자 고정 완료 · 두 손을 먼저 내려 주세요.":"참가자 고정 완료 · 이어서 진행합니다.",2);
     return;
   }
   if(phase!=="locked"){
@@ -130,8 +188,8 @@ function onPeople(people,ms,latency,capturedAt){
   sample++;lastGood=now;
   if(missing){
     missing=false;
-    if(game.stage===0){game.release=true;game.neutralTime=0;}
-    note("같은 참가자를 확인했어요. 계속해 주세요.");
+    game.resetInput();
+    note("다시 인식했어요. 계속해 주세요.");
   }
 }
 function paintGuide(people,selected){
@@ -162,29 +220,45 @@ function paintGuide(people,selected){
 }
 function trackingPause(){
   if(screen!=="play" || mode!=="cam" || dialog || game.status!=="play")return false;
-  if(performance.now()-lastGood>500 && !missing)missing="missing";
+  const gap=performance.now()-lastGood;
+  if(!vision.stream || gap>1500 || missing==="confirm"){
+    recovery();return true;
+  }
+  if(gap>500 && !missing)missing="missing";
   if(!missing)return false;
-  game.hold=0;game.hand=-1;game.beatHold=0;game.beatFrame=null;
-  const msg=missing==="confirm"?"잠시 멈춤 · 원래 자리에서 오른손만 들어 주세요.":
-    missing==="returning"?"참가자를 확인하고 있어요.":"인식 대기 · 원래 위치로 돌아와 주세요.";
+  game.resetInput();
+  const msg=missing==="returning"?"참가자를 확인하고 있어요.":"인식 대기 · 원래 위치로 돌아와 주세요.";
   $("toast").textContent=msg+"　P 진행자 메뉴";
   return true;
 }
 function updateHud(){
-  const st=game.stage,q=questions[game.index],fb=game.feedback;
-  const sig=[st,game.index,game.life,game.score,!!fb,fb?.side,game.beats,Math.floor(game.elapsed),Math.ceil(game.questionTime),game.hand,Math.round(game.hold*20),mode,game.release,game.seated].join("/");
+  const st=game.stage,q=game.questions[game.index],fb=game.feedback;
+  const sig=[st,game.index,game.life,game.score,!!fb,fb?.side,game.beats,Math.floor(game.elapsed),Math.floor(game.questionTime),game.hand,Math.round(game.hold*20),mode,game.release,game.seated,game.practice,sound,trackInfo].join("/");
   if(sig===rendered)return;rendered=sig;
   $("chaptercount").textContent="다윗의 여정　/　"+String(st+1).padStart(2,"0")+" · 03";$("stagetitle").textContent=chapters[st];
   $("hp").innerHTML="♥".repeat(game.life)+'<span class="empty">'+"♡".repeat(3-game.life)+"</span>";$("hp").setAttribute("aria-label","하트 "+game.life+"개");
-  $("clock").textContent=st===0?(game.index+1)+" / 5":st===1?Math.max(0,Math.ceil(30-game.elapsed))+"초":game.beats+" / 8박";
+  $("clock").textContent=game.practice?"연습":st===0?(game.index+1)+" / 5":st===1?Math.max(0,Math.ceil(30-game.elapsed))+"초":game.beats+" / 8박";
   $("answers").hidden=st!==0;$("beatbar").hidden=st!==2;
   if(st===0){
-    $("reference").textContent="사무엘상 17장 "+q.verse+"절　·　"+q.who+"　|　"+(fb?"정답 풀이":"말씀 퀴즈");
-    $("prompt").textContent="“"+(fb?q.line.replace("□",q.answers[q.correct]):q.line)+"”";
-    $("hint").textContent=fb?(fb.ok?"정답이에요.":fb.side===-1?"응답 시간이 지났어요. 정답을 확인하세요.":"정답을 확인하세요."):(mode==="cam"?"빈칸에 맞는 쪽의 손을 0.6초 드세요.":"← 또는 → 방향키를 0.6초 누르세요.")+"　"+Math.max(0,Math.ceil(12-game.questionTime))+"초";
-    if(!fb && mode==="cam" && game.release)$("hint").textContent="먼저 양손을 어깨 아래로 내려 주세요.";
+    const cam=mode==="cam",lower=cam?"양손을 어깨 아래로 내려 주세요.":"양쪽 방향키에서 손을 떼세요.";
+    const select=cam?"한쪽 손만 어깨 위로 0.6초 드세요.":"← 또는 → 방향키를 0.6초 누르세요.";
+    if(game.practice){
+      $("reference").textContent="선택 연습　·　시간과 하트가 줄지 않아요";
+      $("prompt").textContent=game.practice==="choose"?select:lower;
+      $("hint").textContent=game.practice==="lower"?"먼저 준비 자세를 확인할게요.":
+        game.practice==="choose"?"어느 쪽이든 노란색이 가득 차면 성공이에요.":"연습 성공! 준비 자세로 돌아오면 첫 문제가 시작됩니다.";
+    }else{
+      $("reference").textContent=q.reference+"　·　"+q.who+"　|　"+(fb?"정답 풀이":"말씀 퀴즈");
+      $("prompt").textContent="“"+(fb?q.line.replace("□",()=>q.answers[q.correct]):q.line)+"”";
+      $("hint").textContent=fb?(fb.ok?"정답이에요.":(fb.side===-1?"시간 초과":"오답")+" · 하트 −1　정답은 "+q.answers[q.correct]+"입니다."):
+        game.release?lower+"　시간 정지":select+"　"+Math.max(0,Math.ceil(12-game.questionTime))+"초";
+    }
     for(let n=0;n<2;n++){
-      const box=$("choice"+n);box.querySelector("b").textContent=q.answers[n];
+      const box=$("choice"+n);
+      const value=game.practice?(n?"오른쪽":"왼쪽"):q.answers[n];
+      box.querySelector("small").textContent=cam?(n?"오른손":"왼손"):(n?"→":"←");
+      box.querySelector("b").textContent=value;
+      box.querySelector("b").classList.toggle("long",value.length>4);
       box.className="choice"+(fb && n===q.correct?" right":fb && n===fb.side?" wrong":game.hand===n?" held":"");
       box.style.setProperty("--fill",(game.hand===n?clamp(game.hold/.6,0,1)*100:0)+"%");
     }
@@ -194,7 +268,7 @@ function updateHud(){
     $("prompt").textContent=["줄무늬가 보이면 옆으로 피하세요.","속도가 빨라져요. 빈 곳으로 이동하세요.","마지막 10초! 두 줄무늬를 함께 피하세요."][phase];
     $("hint").textContent=mode==="cam"?"발을 옮기거나 몸을 기울이세요. 요나단의 하트는 손으로 받으세요.":"← → 이동　·　A 또는 D로 해당 손 들기　·　하트 주머니를 손에 닿게 하세요.";
   }else{
-    $("reference").textContent="다윗성　·　사무엘하 6장　|　"+(game.elapsed>=20?"추가 시간 ":"남은 시간 ")+Math.max(0,Math.ceil((game.elapsed>=20?30:20)-game.elapsed))+"초";
+    $("reference").textContent="다윗성　·　사무엘하 6장　|　"+(game.elapsed>=20?"추가 시간 ":"남은 시간 ")+Math.max(0,Math.ceil((game.elapsed>=20?30:20)-game.elapsed))+"초　·　"+(sound?trackInfo:"소리 꺼짐");
     const cue=danceCue(game.beats,game.seated);
     $("prompt").textContent=game.beats===8?"여덟 박 완성!":cue.direction+" "+cue.name+"　"+(cue.side===-1?"←":"→");
     $("hint").textContent=mode==="cam"?cue.hint:"시범 다윗을 따라 "+(cue.side<0?"왼쪽 ←":"오른쪽 →")+" 방향키를 누르세요.";
@@ -202,17 +276,32 @@ function updateHud(){
     [...meter.children].forEach((e,i)=>e.classList.toggle("on",i<game.beats));
   }
 }
-function nextStage(){game.enter(game.stage+1);play();tone(522);}
+function startStage(retry=false){
+  if(retry)game.retry();
+  else game.enter(game.stage+1);
+  if(game.stage===2){
+    trackInfo="기본 박자";
+    music.start(sessionTracks);
+  }
+  keyMove=0;winDelay=0;play();
+  if(!trackingPause()){syncMusic();tone(522);}
+}
 function stepStatus(now){
   if(dialog || game.status==="play")return;
   if(game.status==="between"){
     const next=game.stage+1;
-    panel("between","다음 장면　/　0"+(next+1),chapters[next],next===1?"말씀 "+game.score+"문제를 맞혔어요. 10초마다 더 빨라져요. 줄무늬를 피하고 하트는 손으로 받으세요.":"30초를 버텼어요. 오른편의 시범 다윗을 따라 네 가지 동작을 양쪽으로 해 보세요.",[["바로 시작",nextStage,"primary"]]);
-    automatic=now+3000;
+    const instruction=next===1?"말씀 "+game.score+"문제 정답 · 하트 "+game.life+"개\n30초간 줄무늬를 피하고 하트를 손으로 받으세요.\n"+(mode==="key"?"← → 이동　·　A 왼손　·　D 오른손":game.seated?"상체를 좌우로 기울여 보세요.":"양옆에 움직일 공간을 확인하세요."):
+      "30초 통과! 오른쪽 시범을 따라 왼쪽부터 총 8박을 채우세요.\n"+(mode==="key"?"← → 방향키를 번갈아 누르세요.":"금색 원으로 표시한 곳을 움직여 보세요.")+"\n음악은 화면 위 소리 버튼으로 켜고 끌 수 있어요.";
+    panel("between","다음 장면　/　0"+(next+1),chapters[next],instruction,
+      [["준비 완료 · 시작",()=>startStage(),"primary"],["다음 참가자",home,"textbtn"]]);
   }else if(game.status==="win"){
     if(!winDelay){winDelay=now+1400;return;}if(now<winDelay)return;
-    panel("win","세 장면 완주","다윗의 여정을 마쳤어요","말씀 "+game.score+" / 5  ·  사울의 궁정 30초  ·  축제 8박\n이제 수금 공방에서 나만의 네 음을 연주해 보세요.",[["다음 참가자",home,"primary"]]);
-  }else panel("fail","다윗의 여정　/　0"+(game.stage+1),"다시 도전할까요?",game.reason+"\n처음부터 하트 세 개로 다시 시작할 수 있어요.",[["다시 도전",()=>mode==="cam"?setupCamera(false,true):beginKey(),"primary"],["처음 화면",home,"textbtn"]]);
+    panel("win","세 장면 완주","다윗의 여정을 마쳤어요","말씀 "+game.score+" / 5  ·  사울의 궁정 30초  ·  축제 8박\n이제 수금 공방에서 나만의 선율을 연주해 보세요.",[["다음 참가자",home,"primary"]]);
+  }else{
+    const retry=["하트 3개로 연습부터 시작합니다.","퀴즈 점수는 그대로, 하트 3개로 30초에 다시 도전합니다.","퀴즈와 궁정 기록을 유지하고 첫 동작부터 시작합니다."];
+    panel("fail","다윗의 여정　/　0"+(game.stage+1),"다시 도전할까요?",game.reason+"\n"+retry[game.stage],
+      [["이 장면 다시",()=>startStage(true),"primary"],["다음 참가자",home]]);
+  }
 }
 function keysInput(dt){
   const l=keys.has("ArrowLeft"),r=keys.has("ArrowRight"),dir=Number(r)-Number(l);
@@ -222,7 +311,6 @@ function keysInput(dt){
 function step(now){
   const dt=Math.min(.075,Math.max(0,(now-prev)/1000));prev=now;
   if(screen==="play" && scene){
-    if(automatic && now>=automatic)nextStage();
     const lost=trackingPause();
     const input=mode==="key"?keysInput(dialog?0:dt):live&&base?actions(live,base,$("seated").checked):neutral;
     if(mode==="cam"){
@@ -233,10 +321,12 @@ function step(now){
       ? danceRig(danceCue(game.beats).move,input.dance,1,372)
       : rig(game.stage,input.move,mode==="cam"?live:null,vision.aspect||1,game.seated,input,game.score);
     if(!dialog && !lost && !document.hidden)game.tick(dt,input,j);
+    if(game.stage===2)syncMusic();
     scene.draw(game,j,now/1000);
     for(const event of game.events.splice(0)){
       if(event==="warning")tone(196,.095);
-      if(event==="rhythm"){
+      if(event==="practice")tone(660,.18);
+      if(event==="rhythm" && !music.playing){
         const root=[196,247,262,220][Math.floor(game.pulse/4)%4];
         tone(game.pulse%2===0?root:root*1.5,.12);
         if(game.pulse%4===0)tone(root*2,.16,.23);
@@ -253,21 +343,32 @@ function step(now){
 }
 async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await $("board").requestFullscreen();}catch{note("브라우저에서 F11을 눌러 전체 화면으로 전환하세요.");}}
 $("full").onclick=fullscreen;$("audio").onclick=toggleAudio;$("pause").onclick=pause;
-$("seated").onchange=resetTracking;
+$("seated").onchange=()=>{if(screen==="cal" && !cameraError)resetTracking();};
+$("admin").onclick=()=>{
+  if(screen!=="home" || dialog)return;
+  screen="settings";$("admin").hidden=true;$("home").hidden=true;
+  $("headinfo").textContent="관리자 설정";
+  $("footerLeft").textContent="이 PC · 현재 브라우저 전용";
+  $("footerRight").textContent=location.protocol==="file:"?"단일 파일 · 저장 여부를 확인하세요":"같은 주소와 프로필로 다시 여세요";
+  settings.open();
+};
 document.addEventListener("keydown",e=>{
+  if(screen==="settings" || e.ctrlKey || e.altKey || e.metaKey)return;
   if(e.code==="KeyF"&&!e.repeat){e.preventDefault();fullscreen();return;}
   if((e.code==="KeyP"||e.code==="Escape")&&!e.repeat){
     if(dialog==="pause"){closePanel();prev=performance.now();}else pause();return;
   }
-  if(["ArrowLeft","ArrowRight","KeyA","KeyD"].includes(e.code) && screen==="play" && !dialog){e.preventDefault();keys.add(e.code);}
+  if(["ArrowLeft","ArrowRight","KeyA","KeyD"].includes(e.code) && screen==="play" && !dialog){e.preventDefault();if(!e.repeat)keys.add(e.code);}
 });
 document.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>keys.clear());
-document.addEventListener("visibilitychange",()=>{keys.clear();if(document.hidden){if(screen==="cal")resetTracking();pause();}});
-window.addEventListener("pagehide",()=>vision.stop());document.addEventListener("fullscreenchange",()=>{$("full").textContent=document.fullscreenElement?"⛶ 창으로":"⛶ 전체 화면";});
+document.addEventListener("visibilitychange",()=>{keys.clear();if(document.hidden){settings.stopPreview();if(screen==="cal" && !cameraError)resetTracking();pause();}});
+window.addEventListener("pagehide",()=>{vision.stop();music.stop();settings.stopPreview();});
+document.addEventListener("fullscreenchange",()=>{$("full").textContent=document.fullscreenElement?"⛶ 창으로":"⛶ 전체 화면";});
 async function init(){
-  const [bg,form]=await Promise.all([loadImage("./assets/chapters.png"),loadImage("./assets/david.png")]);
+  const [bg,form]=await Promise.all([loadImage("./assets/chapters.png"),loadImage("./assets/david.png"),settings.load()]);
   scene=new Scene($("world"),bg,new Character(form));home();
-  $("camera").onclick=()=>{winDelay=0;setupCamera();};$("keyboard").onclick=()=>{winDelay=0;beginKey();};requestAnimationFrame(step);
+  $("camera").disabled=$("keyboard").disabled=false;
+  $("camera").onclick=()=>setupCamera();$("keyboard").onclick=()=>beginKey();requestAnimationFrame(step);
 }
 init().catch(e=>panel("error","실행 오류","게임 자료를 열 수 없어요",e.message,[["다시 열기",()=>location.reload(),"primary"]]));
 
