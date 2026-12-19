@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Journey,danceCue,giftAt,spearAt,waves,questions,validateQuiz} from "../engine.js";
+import {Journey,danceCue,giftAt,spearAt,spearTiming,waves,questions,validateQuiz} from "../engine.js";
 import {rig,danceRig} from "../character.js";
-import {valid,actions,baseline,rightRaised,unpack} from "../pose.js";
+import {valid,actions,baseline,rightRaised,unpack,PoseMotion} from "../pose.js";
 import {PlayerLock} from "../tracking.js";
 
 function person(x=.35,hand=-1,color=.2){
@@ -164,7 +164,7 @@ test("Increasing wave count and speed, paired lanes with an available escape, 30
       move=last%2?-.18:.18;
     }
   }
-  assert.deepEqual(starts,[2,3,5]);assert.deepEqual(counts,[2,3,7]);
+  assert.deepEqual(starts,[2,3,4]);assert.deepEqual(counts,[2,3,6]);
   assert.equal(g.status,"between");assert.equal(g.giftIndex,2);
   for(let n=1;n<3;n++){
     assert(waves[n].speed>waves[n-1].speed);
@@ -266,7 +266,7 @@ test("At each new warning the previous wave has cleared both feet, even in the f
     }
     g.life=3;
   }
-  assert.equal(g.waveIndex,10);
+  assert.equal(g.waveIndex,9);
 });
 
 test("A slower steady camera can select the player and keep sending game poses",()=>{
@@ -343,4 +343,104 @@ test("Skipping practice opens the original first question and does not reuse the
   tick(g,.2);
   tick(g,.7,{hand:0});
   assert.equal(g.feedback.ok,true);
+});
+
+test("Both arms respond on the first measured crossing, even between slow camera frames",()=>{
+  for(const side of [0,1])for(const gap of [16,40,120,320]){
+    const down=person().j,raised=person(.35,side).j;
+    raised[7+side].y=.24;
+    const motion=new PoseMotion();
+    motion.push(down,0,0);motion.push(raised,gap,gap);
+    const shown=motion.at(gap);
+    const arm=rig(0,0,shown,16/9);
+    assert(arm[9+side].y<arm[5+side].y);
+    assert.equal(shown[9+side].y,raised[9+side].y);
+    // Even before a visual blend completes, interpretation uses the accepted sample.
+    assert.equal(actions(down,baseline(down),false,motion.raw).hand,side);
+    motion.push(down,2*gap,2*gap);
+    assert.equal(motion.at(2*gap)[9+side].y,down[9+side].y);
+    assert(actions(raised,baseline(down),false,motion.raw).lowered);
+  }
+});
+
+test("Small motion is continuous between results, bounded, and reset after a gap",()=>{
+  const m=new PoseMotion();
+  const a=person(),b=person(.365);
+  m.push(a.j,0,20);
+  m.push(b.j,120,140);
+  const xs=[140,156,172,188,204,220,236].map(t=>m.at(t)[11].x);
+  assert(xs.every((x,i)=>x>(i?xs[i-1]:a.j[11].x) && x<=b.j[11].x));
+  assert.equal(m.at(300),m.target);
+  assert.equal(m.at(1000),m.target);
+  m.push(a.j,710,750);
+  assert.equal(m.at(750),a.j);
+  const noise=person(.351);
+  m.push(noise.j,750,790);
+  assert(m.target[11].x-a.j[11].x<.0005);
+});
+
+test("Unseen wrists never authorise a release, choice or reach, even with a frozen display",()=>{
+  const m=new PoseMotion(),base=person().j;
+  m.push(base,0,20);
+  const bad=person(.35,1).j;
+  bad[10].c=.15;
+  m.push(bad,50,70);
+  assert.equal(m.target[10].y,base[10].y);
+  const action=actions(m.target,baseline(base),true,m.raw);
+  assert.equal(action.hand,null);assert.equal(action.lowered,false);
+  assert.equal(action.moves.reach,0);
+});
+
+test("A stale camera frame can light the chosen answer but never commit it",()=>{
+  const g=new Journey();practice(g);
+  tick(g,.8,{hand:0,frame:1});
+  assert.equal(g.hand,0);assert.equal(g.feedback,null);
+  tick(g,.05,{hand:0,frame:2});
+  assert.equal(g.score,1);
+});
+
+test("A short weak limb observation is bridged only for the same sole player",()=>{
+  const t=enrolled();
+  t.update([person(.35)],3100);
+  const weak=person(.35);
+  weak.j[15].c=.16;
+  const partial=t.update([weak],3180);
+  assert.equal(partial.phase,"locked");assert(partial.partial);
+  assert.equal(t.update([weak],3340).phase,"missing");
+  const another=enrolled();
+  another.update([person(.35)],3100);
+  weak.colors.fill(.85);
+  assert.equal(another.update([weak],3180).phase,"missing");
+  weak.colors.fill(.2);weak.j[11].c=.3;
+  assert.equal(another.update([weak],3240).phase,"missing");
+});
+
+test("Only simultaneous spears have an extra 450 ms of warning and a gentler fall",()=>{
+  for(const dt of [1/120,1/60,.05,.073]){
+    const g=new Journey();g.enter(1);
+    let pairs=0;
+    while(g.status==="play"){
+      const before=g.waveIndex;
+      g.life=3;
+      g.tick(dt,{},rig(1,0,null));
+      if(before===g.waveIndex)continue;
+      const spawned=g.spears.filter(s=>s.age===dt);
+      assert(spawned.length>0);
+      for(const s of g.spears.filter(s=>s.age>dt))assert(spearAt(s).tail.y>510);
+      for(const s of spawned){
+        assert.equal(s.pair,spawned.length===2);
+        if(!s.pair){assert.equal(spearTiming(s),waves[s.phase]);continue;}
+        const timing=spearTiming(s);
+        assert.equal(timing.warning,1);assert.equal(timing.flight,.75);
+        assert.equal(timing.speed,380);
+        assert.equal(spearAt({...s,age:.95}),null);
+        assert.equal(spearAt({...s,age:1.74}).falling,false);
+        assert.equal(spearAt({...s,age:1.75}).falling,true);
+        assert.equal(spearAt({...s,age:2.25}).tip.y,359);
+      }
+      if(spawned.length===2)pairs++;
+    }
+    assert.equal(pairs,2);assert.equal(g.waveIndex,9);assert.equal(g.status,"between");
+    assert(g.elapsed>=30 && g.elapsed<30+dt);
+  }
 });

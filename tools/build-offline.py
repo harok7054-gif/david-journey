@@ -31,25 +31,28 @@ def bundle(name, code):
 
 css = replace_once(raw("style.css"), "assets/cover.png", webp("cover.png"))
 page = replace_once(raw("index.html"),'<link rel="stylesheet" href="./style.css">',f"<style>{css}</style>")
-page = replace_once(page, '<title>다윗의 여정 · 세계로교회 대학부</title>', '<title>다윗의 여정 v2 · 바로 실행 데모</title>')
+page = replace_once(page, '<title>다윗의 여정 · 세계로교회 대학부</title>', '<title>다윗의 여정 v3 · 바로 실행 데모</title>')
 page = replace_once(page, 'id="headinfo">크리스마스 부스', 'id="headinfo">오프라인 데모')
 worker = raw("pose-worker.js")
+worker = replace_once(worker,'importScripts("pose-size.js");',raw("pose-size.js"))
 worker = replace_once(worker,'importScripts("vendor/ort.wasm.min.js");',raw("vendor/ort.wasm.min.js").split("//# sourceMappingURL=")[0])
 worker=replace_once(worker,'ort.env.wasm.numThreads=self.crossOriginIsolated ? Math.min(4,self.navigator.hardwareConcurrency||1) : 1;', 'ort.env.wasm.numThreads=1;')
 worker=replace_once(worker,'ort.env.wasm.wasmPaths=new URL("./vendor/",self.location.href).href;', '')
-worker=replace_once(worker,'session=await ort.InferenceSession.create("vendor/yolov8n-pose.onnx",{executionProviders:["wasm"],graphOptimizationLevel:"all"});','''const moduleUrl=URL.createObjectURL(new Blob([data.module],{type:"text/javascript"}));
+worker=replace_once(worker,'''const response=await fetch("vendor/yolov8n-pose.onnx");
+      if(!response.ok)throw Error("YOLO 모델을 열 수 없습니다.");
+      await openModel(new Uint8Array(await response.arrayBuffer()),data.aspect);''','''const moduleUrl=URL.createObjectURL(new Blob([data.module],{type:"text/javascript"}));
       const wasmUrl=URL.createObjectURL(new Blob([data.wasm],{type:"application/wasm"}));
       try{
         ort.env.wasm.wasmPaths={mjs:moduleUrl,wasm:wasmUrl};
-        session=await ort.InferenceSession.create(new Uint8Array(data.model),{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+        await openModel(new Uint8Array(data.model),data.aspect);
       }finally{URL.revokeObjectURL(moduleUrl);URL.revokeObjectURL(wasmUrl);}''')
 pose = replace_once(raw("camera.js"),'this.worker=new Worker("./pose-worker.js");const w=this.worker;', '''const script=new Blob([document.getElementById("offline-worker").textContent],{type:"text/javascript"});
       const workerUrl=URL.createObjectURL(script);
       try{this.worker=new Worker(workerUrl);}finally{URL.revokeObjectURL(workerUrl);}
       const w=this.worker;''')
-pose=replace_once(pose, 'w.postMessage({type:"load"});','''const [wasm,model]=await Promise.all([unpackAsset("offline-wasm"),unpackAsset("offline-model")]);
+pose=replace_once(pose, 'w.postMessage({type:"load",aspect});','''const [wasm,model]=await Promise.all([unpackAsset("offline-wasm"),unpackAsset("offline-model")]);
       if(gen!==this.generation)return;
-      w.postMessage({type:"load",wasm,model,module:document.getElementById("offline-module").textContent},[wasm,model]);''')
+      w.postMessage({type:"load",aspect,wasm,model,module:document.getElementById("offline-module").textContent},[wasm,model]);''')
 pose=replace_once(pose, "로컬 게임 시작 파일로 브라우저를 열어 주세요.", "Edge 또는 Chrome에서 이 파일을 열고 카메라를 허용하세요. 키보드로도 체험할 수 있어요.")
 pose=replace_once(pose, "const gen=this.generation;", '''const gen=this.generation;
     if(!document.getElementById("offline-model").textContent)
@@ -62,7 +65,7 @@ async function unpackAsset(id){
   return new Response(stream).arrayBuffer();
 }'''
 app=raw("app.js")
-app=replace_once(app, '$("headinfo").textContent="크리스마스 부스 · v2"', '$("headinfo").textContent="오프라인 데모 · v2"')
+app=replace_once(app, '$("headinfo").textContent="크리스마스 부스 · v3"', '$("headinfo").textContent="오프라인 데모 · v3"')
 app=replace_once(app, '"./assets/chapters.png"',json.dumps(webp("chapters.png")))
 app=replace_once(app, '"./assets/david.png"',json.dumps(webp("david.png")))
 parts='\n'.join(bundle(n, pose if n=="camera" else app if n=="app" else raw(n+".js")) for n in ("engine","character","scene","pose","tracking","camera","music","settings","app"))

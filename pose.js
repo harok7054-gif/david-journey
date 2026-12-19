@@ -49,16 +49,19 @@ export function baseline(j){
 
 const direction = (x,threshold) => x>threshold ? 1 : x< -threshold ? -1 : 0;
 
-export function actions(j,b,seated){
+// A gesture is a measurement, not a display sample. Shoulder crossings should
+// be seen immediately and a missing wrist must never count as a release.
+export function actions(j,b,seated,signal=j){
   const hip=mix(j[11],j[12],.5),s=mix(j[5],j[6],.5);
-  const upL=j[9].y<j[5].y-.025,upR=j[10].y<j[6].y-.025;
+  const handsVisible=wrists.every(i=>visible(signal[i],.5));
+  const upL=signal[9].y<signal[5].y-.025,upR=signal[10].y<signal[6].y-.025;
   const shoulder=((s.x-hip.x)-(b.shoulder.x-b.hip.x))/b.width;
   const shift=(hip.x-b.hip.x)/b.width;
   const wrist=((j[9].x+j[10].x)/2-s.x)/b.width;
   const tilt=(j[6].y-j[5].y-b.slope)/b.height;
   const moves={
     lean:direction(Math.abs(shoulder)>.13?shoulder:tilt,.095),
-    reach:upL===upR?0:upL?-1:1,
+    reach:!handsVisible || upL===upR?0:upL?-1:1,
     sweep:direction(wrist,.28),
     wing:direction((j[7].y-j[5].y-j[8].y+j[6].y)/b.height,.21)
   };
@@ -74,19 +77,58 @@ export function actions(j,b,seated){
     const step=(feet.x-hip.x-b.feet.x+b.hip.x)/b.width;
     moves.step=spread>.19 ? direction(step,.08) : 0;
   }
-  const handsVisible=wrists.every(i=>visible(j[i],.5));
   // Unknown wrist positions cannot choose an answer or satisfy the release gate.
   const hand=handsVisible?(upL&&upR?2:upL?0:upR?1:-1):null;
-  const lowered=handsVisible && j[9].y>j[5].y+.012 && j[10].y>j[6].y+.012;
+  const lowered=handsVisible && signal[9].y>signal[5].y+.012 && signal[10].y>signal[6].y+.012;
   return {hand,lowered,moves,
     move:clamp(.8*(shift*(seated?1.6:.82)+shoulder*(seated?1.7:.65)),-1,1)};
 }
 
+function crossing(before,after,wrist){
+  const shoulder=wrist-4;
+  const up=j=>j[wrist].y<j[shoulder].y-.025;
+  return visible(after[wrist],.5) && (!visible(before[wrist],.5) || up(before)!==up(after));
+}
+
 export function smoothPose(previous,current,dt){
-  if(!previous || dt>400)return current;
-  // Time-based smoothing keeps short wrist and ankle movements responsive on slower PCs.
-  return current.map((v,i)=>{
-    const weight=clamp(1-Math.exp(-dt/(v.c<.5?110:48)),.28,.94);
-    return {...mix(previous[i],v,weight),c:v.c};
+  if(!previous || dt<=0 || dt>400)return current;
+  const scale=Math.max(.08,(current[11].y+current[12].y-current[5].y-current[6].y)/2);
+  const fast=[crossing(previous,current,9),crossing(previous,current,10)];
+  return current.map((p,i)=>{
+    const last=previous[i];
+    const min=wrists.includes(i) ? .5 : .35;
+    if(!visible(p,min))return {...last,c:0};
+    if(!visible(last,min) || (i>=5 && i<=10 && fast[(i-5)%2]))return p;
+    // Dampen sub-joint jitter, follow intentional motion without a long filter tail.
+    const change=Math.hypot(p.x-last.x,p.y-last.y)/scale;
+    const motion=clamp((change-.012)/.105,0,1);
+    const quiet=clamp(1-Math.exp(-dt/(p.c<.5?200:120)),.12,.46);
+    return {...mix(last,p,quiet+(.97-quiet)*motion),c:p.c};
   });
+}
+
+// Only the presentation follows this short arc. It never extrapolates a limb,
+// invents another camera sample or feeds a synthetic dance/quiz gesture.
+export class PoseMotion {
+  push(j,capturedAt,now){
+    const dt=capturedAt-this.capturedAt;
+    const before=this.target;
+    const reset=!before || !(dt>0) || dt>400 || now-this.arrived>400;
+    this.start=reset?j:this.at(now);
+    this.target=reset?j:smoothPose(before,j,dt);
+    this.raw=j;
+    this.capturedAt=capturedAt;
+    this.arrived=now;
+    this.duration=reset?0:clamp(.87*dt,16,125);
+    this.fast=reset?[]:wrists.map(i=>crossing(before,j,i));
+  }
+  at(now){
+    if(!this.duration || now>=this.arrived+this.duration)return this.target;
+    const t=clamp((now-this.arrived)/this.duration,0,1);
+    // Start moving on the first paint. A raised/lowered arm bypasses the ramp.
+    return this.target.map((p,i)=>{
+      if(i>=5 && i<=10 && this.fast[(i-5)%2])return p;
+      return {...mix(this.start[i],p,.17+.83*t),c:p.c};
+    });
+  }
 }

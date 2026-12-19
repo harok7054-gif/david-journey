@@ -50,11 +50,15 @@ function touch(a,b,c,d,r) {
 export const waves=[
   {starts:[1,5.6],warning:1,flight:1.55,speed:230,label:"첫 물결"},
   {starts:[10,13.4,16.8],warning:.85,flight:1.05,speed:315,label:"두 번째 물결"},
-  {starts:[20,22.1,24.2,26.3,28.4],warning:.7,flight:.60,speed:485,label:"마지막 물결"}
+  {starts:[20,22.15,25,27.15],warning:.7,flight:.60,speed:485,label:"마지막 물결"}
 ];
 export function phaseAt(seconds){return seconds<10?0:seconds<20?1:2;}
+// Paired lanes need more time to choose a safe side. The next warning waits
+// until both tails have cleared the play area, even in the last ten seconds.
+const paired={warning:1,flight:.75,speed:380};
+export function spearTiming(s){return s.pair?paired:waves[s.phase];}
 export function spearAt(s) {
-  const {warning,flight,speed}=waves[s.phase];
+  const {warning,flight,speed}=spearTiming(s);
   const origin=point(640,99),end=point(s.x,169);
   const t=s.age-warning;
   if(t<0)return null;
@@ -115,7 +119,7 @@ export class Journey {
     this.practice=stage===0?"lower":null;
     this.events=[];
     this.stage=stage;this.status="play";this.elapsed=0;this.feedback=null;this.feedbackTime=0;this.questionTime=0;
-    this.hold=0;this.hand=-1;this.release=true;this.neutralTime=0;this.signalGap=0;this.spears=[];this.gift=null;
+    this.hold=0;this.hand=-1;this.handFrame=null;this.release=true;this.neutralTime=0;this.signalGap=0;this.spears=[];this.gift=null;
     this.waveIndex=0;this.giftIndex=0;this.invul=0;this.lastBeat=-1;this.beats=0;this.reason="";
     this.beatHold=0;this.cueStarted=0;this.beatFrame=null;this.pulse=-1;
   }
@@ -125,7 +129,7 @@ export class Journey {
     this.enter(this.stage);
   }
   clearGesture(){
-    this.hold=0;this.hand=-1;this.neutralTime=0;
+    this.hold=0;this.hand=-1;this.handFrame=null;this.neutralTime=0;
   }
   resetInput(){
     this.clearGesture();
@@ -141,14 +145,14 @@ export class Journey {
   answer(side){
     const q=this.questions[this.index],ok=q.correct===side;
     if(ok)this.score++;else this.life--;
-    this.feedback={ok,side};this.feedbackTime=1.45;this.hold=0;this.hand=-1;
+    this.feedback={ok,side};this.feedbackTime=1.45;this.hold=0;this.hand=-1;this.handFrame=null;
     this.events.push(ok?"yes":"no");
   }
   tick(dt,input,rig){
     if(this.status!=="play")return;
     if(!this.practice)this.elapsed+=dt;
     if(this.stage===0)this.quiz(dt,input);
-    else if(this.stage===1)this.dodge(dt,rig);
+    else if(this.stage===1)this.dodge(dt,rig,input.partial);
     else this.dance(dt,input);
   }
   quiz(dt,input){
@@ -177,18 +181,18 @@ export class Journey {
     }
     if(!this.practice)this.questionTime+=dt;
     if(input.hand===0 || input.hand===1){
-      if(input.hand!==this.hand)this.hold=0;
+      if(input.hand!==this.hand){this.hold=0;this.handFrame=input.frame;}
       this.hand=input.hand;this.hold+=dt;
-      if(this.hold>=.60){
+      if(this.hold>=.60 && (input.frame==null || this.handFrame!==input.frame)){
         if(this.practice){
           this.practice="release";this.resetInput();this.events.push("practice");
         }else this.answer(this.hand);
         return;
       }
-    } else {this.hold=0;this.hand=-1;}
+    } else {this.hold=0;this.hand=-1;this.handFrame=null;}
     if(this.questionTime>=12)this.answer(-1);
   }
-  dodge(dt,j){
+  dodge(dt,j,partial=false){
     this.invul=Math.max(0,this.invul-dt);
     const center=clamp((j[11].x+j[12].x)/2,105,1175);
     if(this.giftIndex<2 && this.elapsed>=[8,20][this.giftIndex]){
@@ -200,8 +204,9 @@ export class Journey {
     }
     const wave=waveTimes[this.waveIndex];
     if(wave && this.elapsed>=wave.time){
-      for(const x of targets(center,this.gift,wave)){
-        this.spears.push({x,age:0,phase:wave.phase,hit:false});
+      const lanes=targets(center,this.gift,wave);
+      for(const x of lanes){
+        this.spears.push({x,age:0,phase:wave.phase,pair:lanes.length===2,hit:false});
       }
       this.waveIndex++;
       this.events.push("warning");
@@ -227,7 +232,7 @@ export class Journey {
       const g=this.gift;
       g.age+=dt;
       const p=giftAt(g);
-      if([j[9],j[10]].some(w=>distance(w,p)<35)){
+      if(!partial && [j[9],j[10]].some(w=>distance(w,p)<35)){
         this.life=Math.min(3,this.life+1);
         this.gift=null;
         this.events.push("gift");

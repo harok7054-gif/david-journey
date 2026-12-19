@@ -34,19 +34,22 @@ export class Vision {
         if(data.type==="error"){this.failed(data.message);return;}
         if(data.type==="ready"){
           this.watch(gen);
+          this.width=data.width||640;
+          this.height=data.height||640;
           this.bitmap=!!data.bitmap && typeof createImageBitmap==="function";
           this.status("참가자 한 분만 오른손을 들어 주세요.");
         }else if(data.type==="fallback"){
           this.bitmap=false;
-        }else if(data.frameId===this.sequence){
+        }else if(data.type==="frame" && data.frameId===this.sequence){
           this.watch(gen);
           const people=data.people.map(x=>unpack(x,this.box));
           this.result(people,data.ms,performance.now()-this.captureTime,this.captureTime);
-        }
-        // Schedule exactly one fresh video frame after each completed prediction.
-        this.schedule(gen);
+        }else return;
+        // Consume the latest frame immediately. Never queue work behind a running inference.
+        this.capture(gen);
       };
-      w.postMessage({type:"load"});
+      const aspect=this.video.videoWidth/this.video.videoHeight;
+      w.postMessage({type:"load",aspect});
     }catch(e){
       if(gen!==this.generation)return;
       this.stop();
@@ -59,7 +62,23 @@ export class Vision {
   }
   schedule(gen){
     if(gen!==this.generation)return;
-    this.timer=setTimeout(()=>this.capture(gen),8);
+    // A hidden calibration video may stop delivering presentation callbacks.
+    const next=()=>{
+      if(gen!==this.generation || this.waiting!==next)return;
+      this.cancelWait();
+      this.capture(gen);
+    };
+    this.waiting=next;
+    if(this.video.requestVideoFrameCallback && this.video.cancelVideoFrameCallback){
+      this.frameRequest=this.video.requestVideoFrameCallback(next);
+      this.timer=setTimeout(next,40);
+    }else this.timer=setTimeout(next,8);
+  }
+  cancelWait(){
+    this.waiting=null;
+    clearTimeout(this.timer);
+    if(this.frameRequest!=null)this.video.cancelVideoFrameCallback(this.frameRequest);
+    this.frameRequest=null;
   }
   failed(message){this.stop();this.status(message,true);}
   async capture(gen){
@@ -72,9 +91,10 @@ export class Vision {
     }
     this.mediaTime=vid.currentTime;
     this.frames=frames;
-    const scale=Math.min(640/vid.videoWidth,640/vid.videoHeight);
+    const {width,height}=this;
+    const scale=Math.min(width/vid.videoWidth,height/vid.videoHeight);
     const w=Math.round(vid.videoWidth*scale),h=Math.round(vid.videoHeight*scale);
-    const px=Math.floor((640-w)/2),py=Math.floor((640-h)/2);
+    const px=Math.floor((width-w)/2),py=Math.floor((height-h)/2);
     this.box={w,h,px,py};
     this.aspect=vid.videoWidth/vid.videoHeight;
     this.captureTime=performance.now();
@@ -95,19 +115,19 @@ export class Vision {
     try{
       if(!this.ctx){
         const surface=document.createElement("canvas");
-        surface.width=surface.height=640;
+        surface.width=width;surface.height=height;
         this.ctx=surface.getContext("2d",{willReadFrequently:true});
       }
       this.ctx.fillStyle="#727272";
-      this.ctx.fillRect(0,0,640,640);
+      this.ctx.fillRect(0,0,width,height);
       this.ctx.drawImage(vid,px,py,w,h);
-      const pixels=this.ctx.getImageData(0,0,640,640).data.buffer;
+      const pixels=this.ctx.getImageData(0,0,width,height).data.buffer;
       this.worker.postMessage({...message,pixels},[pixels]);
     }catch{this.failed("카메라 화면을 읽을 수 없습니다. 다시 연결하세요.");}
   }
   stop(){
     this.generation++;
-    clearTimeout(this.timer);
+    this.cancelWait();
     clearTimeout(this.deadline);
     this.worker?.terminate();
     this.worker=null;

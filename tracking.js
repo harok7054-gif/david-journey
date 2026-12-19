@@ -60,6 +60,7 @@ export class PlayerLock {
     this.anchor=null;
     this.velocity={x:0,y:0};
     this.lastSeen=null;
+    this.lastFull=null;
     this.started=null;
     this.skippedFrame=false;
     this.recovery=null;
@@ -111,6 +112,23 @@ export class PlayerLock {
   update(people,now,torsoOnly=false){
     const window=this.observeFrame(now);
     const ready=people.filter(p=>torsoOnly?visibleTorso(p.j):valid(p.j,this.seated));
+    // Bridge a single person's brief limb occlusion only after a full-body match.
+    // Never relax identity, enrolment or recovery, or carry a partial pose forward.
+    let partial=false;
+    if(!torsoOnly && this.locked && this.lastFull!==null && now-this.lastFull<=220 &&
+       !this.needConfirmation && this.lostAt===null && !this.others.length &&
+       !ready.length && people.length===1 && visibleTorso(people[0].j)){
+      const p=people[0];
+      const limbs=this.seated?[7,8,9,10]:[7,8,9,10,13,14,15,16];
+      const weak=limbs.filter(i=>{
+        const {x,y,c}=p.j[i];
+        return !(c>=.5 && x>=0 && x<=1 && y>=0 && y<=1);
+      });
+      if(weak.length<=2 && cost(p,this.anchor,this.last,this.last.center,now-this.lastSeen,false)<.8){
+        ready.push(p);
+        partial=true;
+      }
+    }
     if(!this.locked){
       const raised=people.filter(p=>rightRaised(p.j));
       const gap=now-this.lastSeen;
@@ -180,6 +198,7 @@ export class PlayerLock {
       this.recovery=null;
     }
     this.remember(person,now,ready);
-    return {phase:"locked",person};
+    if(!partial)this.lastFull=torsoOnly?null:now;
+    return {phase:"locked",person,partial};
   }
 }

@@ -1,12 +1,14 @@
-# 다윗의 여정 v2
+# 다윗의 여정 v3
 
 세계로교회 대학부 크리스마스 부스 **〈영적 황제, 다윗〉**을 위해 만든 1인용 동작 게임입니다. 웹캠 앞에서 손을 들거나 몸을 움직이면 화면 속 밀빛 다윗이 따라 합니다. 골리앗 앞에서 말씀 퀴즈를 풀고, 사울의 궁정에서 30초를 버틴 뒤, 다윗성에서 여덟 박의 춤을 완성해 보세요.
+
+**v3에서 달라진 점**　손목이 어깨 위로 올라온 첫 유효 프레임부터 다윗의 팔과 퀴즈 선택 표시가 반응합니다. 답을 확정하는 데는 기존처럼 0.6초가 필요합니다. 두 창이 함께 나올 때는 피할 시간이 0.45초 늘었습니다. [v3 변경과 시험 기록](docs/v3.md)
 
 **[브라우저에서 게임 바로 시작](https://harok7054-gif.github.io/david-journey/)**
 
 Chrome 또는 Edge에서 링크를 열고 **키보드로 체험** 또는 **웹캠으로 시작**을 선택하세요. 웹캠으로 할 때는 브라우저에서 카메라 사용을 허용하세요.
 
-**[Windows용 전체 ZIP 받기](https://github.com/harok7054-gif/david-journey/archive/refs/heads/main.zip)** · [키보드 체험 HTML](portable/david-journey-v2.html) · **[부스 운영 매뉴얼](docs/operator.md)** · [빠른 조작표](게임%20사용%20안내.md)
+**[Windows용 전체 ZIP 받기](https://github.com/harok7054-gif/david-journey/archive/refs/heads/main.zip)** · [키보드 체험 HTML](portable/david-journey-v3.html) · **[부스 운영 매뉴얼](docs/operator.md)** · [빠른 조작표](게임%20사용%20안내.md)
 
 **A4 한 장 인쇄용 PDF** · [참가자용 안내문 — 게임 화면과 단계별 동작](docs/participant-a4.pdf) · [운영진용 매뉴얼 — 리허설과 문제 대처](docs/operator-a4.pdf)
 
@@ -23,15 +25,15 @@ Chrome 또는 Edge에서 링크를 열고 **키보드로 체험** 또는 **웹�
 준비물은 Windows PC, Edge 또는 Chrome, 웹캠입니다. 큰 모니터나 TV를 연결하면 관람객도 함께 볼 수 있습니다.
 
 1. [전체 ZIP](https://github.com/harok7054-gif/david-journey/archive/refs/heads/main.zip)을 받습니다. GitHub 저장소 위쪽의 **Code → Download ZIP**을 눌러도 됩니다.
-2. 받은 ZIP을 마우스 오른쪽 버튼으로 클릭해 **압축 풀기**를 선택합니다. 압축을 푼 폴더 안에서 `게임 시작.cmd`를 두 번 클릭합니다.
-3. 검은색 실행 창은 그대로 두세요. 브라우저에 위와 같은 시작 화면이 열립니다. 자동으로 열리지 않으면 같은 PC에서 `http://127.0.0.1:8766/`에 접속하세요.
+2. 이전 버전이 실행 중이라면 게임 탭과 검은색 실행 창을 먼저 닫으세요. 새 ZIP을 마우스 오른쪽 버튼으로 클릭해 **압축 풀기**를 선택합니다. 압축을 푼 폴더 안에서 `게임 시작.cmd`를 두 번 클릭합니다.
+3. 검은색 실행 창을 열어 두고 게임 첫 화면 상단에서 **v3** 표시를 확인하세요. 브라우저에 위와 같은 시작 화면이 열립니다. 자동으로 열리지 않으면 같은 PC에서 `http://127.0.0.1:8766/`에 접속하세요.
 4. **웹캠으로 시작**을 누르고 브라우저가 카메라 사용을 물으면 **허용**을 누릅니다. 화면 오른쪽 위 **소리 꺼짐**을 누르면 효과음과 축제 박자가 켜집니다. <kbd>F</kbd>로 전체 화면을 켜거나 끕니다.
 
 **왜 브라우저가 열리나요?** 게임 화면을 브라우저가 그리기 때문입니다. `게임 시작.cmd`는 이 PC에서만 접속할 수 있는 작은 서버를 열어 게임 파일을 브라우저로 전달합니다. 게임과 동작 인식 모델을 모두 내려받은 뒤에는 인터넷 연결이나 별도 프로그램 설치가 필요 없습니다. 종료할 때는 게임 탭과 검은색 실행 창을 모두 닫으세요.
 
 ### 파일 하나로 시연할 때
 
-[키보드 체험 HTML](portable/david-journey-v2.html)을 열고 GitHub 우측 상단의 **Download raw file** 버튼으로 내려받으세요. 받은 `david-journey-v2.html`을 Edge 또는 Chrome으로 열면 별도 서버 없이 키보드로 세 단계와 관리자 설정, 매뉴얼을 사용할 수 있습니다.
+[키보드 체험 HTML](portable/david-journey-v3.html)을 열고 GitHub 우측 상단의 **Download raw file** 버튼으로 내려받으세요. 받은 `david-journey-v3.html`을 Edge 또는 Chrome으로 열면 별도 서버 없이 키보드로 세 단계와 관리자 설정, 매뉴얼을 사용할 수 있습니다.
 
 **웹캠까지 한 파일에 담으려면** 전체 ZIP을 풀고 `portable` 폴더 안에 `david-journey-model.js`와 HTML을 함께 둔 채 HTML을 여세요. **관리자 설정 → 한 파일로 저장**을 누르면 모델까지 내장한 `david-journey-offline.html`을 받습니다. 등록한 음원과 편집한 문제는 포함되지 않습니다. 파일을 직접 여는 경우 브라우저와 파일 경로에 따라 카메라 권한과 저장 기능이 제한됩니다. Windows 실행본과 설정을 공유하지 않습니다.
 
@@ -80,7 +82,7 @@ Chrome 또는 Edge에서 링크를 열고 **키보드로 체험** 또는 **웹�
 | --- | --- |
 | 처음 10초 | 창이 한 개씩 두 번 내려옵니다. 줄무늬가 보이면 한 걸음씩 움직여 보세요. |
 | 다음 10초 | 세 번 내려오고 속도가 빨라집니다. |
-| 마지막 10초 | 다섯 번에 걸쳐 총 일곱 개가 내려옵니다. 두 줄이 함께 표시되면 양쪽을 모두 피하세요. |
+| 마지막 10초 | 한 개, 두 개, 한 개, 두 개 순서로 총 여섯 개가 내려옵니다. 두 줄이 보이면 창이 떨어지기 전까지 1.75초 동안 빈 곳으로 피하세요. |
 
 창에 닿으면 하트가 하나 줄어듭니다. 약 8초와 20초에 요나단이 보내는 주머니에 다윗의 **손**이 닿으면 하트를 한 개씩, 최대 세 개까지 회복합니다. **하트를 하나 이상 남기고 30초**를 버티면 통과합니다.
 
@@ -115,14 +117,14 @@ Chrome 또는 Edge에서 링크를 열고 **키보드로 체험** 또는 **웹�
 
 ## 내 동작이 어떻게 다윗에게 전달되나요?
 
-왼손을 들면 게임은 화면 속 손목과 어깨의 높이를 비교합니다. 왼쪽 손목이 어깨보다 높은 상태가 이어지면 다윗도 팔을 들고, 퀴즈에서는 왼쪽 답이 선택됩니다. 같은 관절 정보가 궁정에서는 다윗의 위치와 하트 판정에, 축제에서는 춤을 맞췄는지 확인하는 데 쓰입니다.
+왼손을 들면 게임은 화면 속 손목과 어깨의 높이를 비교합니다. 왼손을 올렸다고 감지하면 다윗도 바로 팔을 들고 왼쪽 보기가 노랗게 차오릅니다. 한쪽 손만 0.6초 유지하면 답을 확정합니다. 같은 관절 정보가 궁정에서는 다윗의 위치와 하트 판정에, 축제에서는 춤을 맞췄는지 확인하는 데 쓰입니다.
 
 | 순서 | PC 안에서 하는 일 | 관련 코드 |
 | --- | --- | --- |
 | 1. 카메라 읽기 | 브라우저가 웹캠 영상을 한 장씩 가져옵니다. 한 장을 처리하는 동안 들어온 영상은 건너뛰고 가장 최근 장면부터 읽습니다. | [camera.js](camera.js) |
-| 2. 자세 찾기 | 게임을 그리는 동안 Web Worker가 ONNX Runtime Web으로 YOLOv8n-pose 모델을 실행합니다. 한 화면에서 최대 16명의 어깨, 손목, 골반, 무릎, 발목 등 신체 지점 17곳을 사람별로 찾습니다. | [pose-worker.js](pose-worker.js) |
+| 2. 자세 찾기 | Web Worker가 카메라 비율에 맞춰 여백을 줄이고 ONNX Runtime Web으로 YOLOv8n-pose를 실행합니다. 한 화면에서 최대 16명의 어깨, 손목, 골반, 무릎, 발목 등 신체 지점 17곳을 사람별로 찾습니다. | [pose-worker.js](pose-worker.js) |
 | 3. 한 명 따라가기 | 오른손을 든 사람을 고른 뒤 골반의 위치와 움직임, 어깨 폭, 몸통 길이, 옷 색을 직전 모습과 비교합니다. | [tracking.js](tracking.js) |
-| 4. 동작 해석하기 | 좌우를 거울처럼 맞추고 사람마다 다른 키와 어깨 폭을 고려해 손 들기, 이동, 춤 동작을 읽습니다. | [pose.js](pose.js) |
+| 4. 동작 해석하기 | 손을 올리고 내리는 순간은 새로 측정한 손목과 어깨로 판단합니다. 다른 관절은 흔들림을 줄이고 측정 사이에도 움직임을 부드럽게 이어 그립니다. | [pose.js](pose.js) |
 | 5. 게임에 반영하기 | 점수와 하트, 남은 시간을 계산합니다. 브라우저가 다윗의 팔다리와 무대를 그립니다. | [engine.js](engine.js) · [character.js](character.js) · [scene.js](scene.js) · [app.js](app.js) |
 
 **YOLO를 따로 학습해야 하나요?** 이미 사람 자세를 찾도록 학습한 모델이 포함되어 있습니다. 시작할 때 오른손을 드는 3초는 이번에 플레이할 사람을 고르는 시간입니다.
@@ -136,6 +138,7 @@ Chrome 또는 Edge에서 링크를 열고 **키보드로 체험** 또는 **웹�
 | 브라우저에 연결할 수 없다고 나와요 | ZIP을 모두 풀었는지, 실행 창을 닫지 않았는지 확인하세요. `index.html` 대신 **게임 시작.cmd**를 엽니다. 다른 PC에서는 각자 게임을 실행해야 합니다. |
 | 카메라가 안 열려요 | 화상회의 등 웹캠을 쓰는 앱을 닫고 브라우저 주소 옆의 카메라 권한을 허용한 뒤 **카메라 다시 연결**을 누르세요. |
 | 오른손을 들었는데 3초가 차지 않아요 | 참가자 한 명만 오른손을 들고 왼손을 내리세요. 손과 발이 화면 끝에 잘리거나 사람이 너무 작게 보이지 않게 거리를 조절하세요. |
+| 손이 늦게 따라와요 | 첫 화면의 v3 표시를 확인하세요. 웹캠 등록 화면과 게임 중 상단의 ‘웹캠 · YOLO’에 마우스를 올리면 추론 시간과 캡처부터 결과까지의 시간이 보입니다. 다른 영상 앱을 닫고 Windows에서는 전체 ZIP의 **게임 시작.cmd**를 권장합니다. |
 | 사람이 지나간 뒤 시간이 멈췄어요 | 원래 자리로 돌아오세요. 두 사람을 구분하기 어렵거나 약 1.5초 넘게 놓치면 복구 메뉴가 열립니다. **참가자 다시 선택** 후 같은 사람만 오른손을 3초 들어 주세요. |
 | 영상이나 인식 수치가 멈췄어요 | 복구 화면 또는 <kbd>P</kbd> 메뉴의 **카메라 다시 연결**을 누르세요. **키보드로 이어가기**로도 진행 기록을 유지할 수 있습니다. 사람을 바꿀 때는 **다음 참가자**를 선택하세요. |
 
@@ -143,11 +146,12 @@ Chrome 또는 Edge에서 링크를 열고 **키보드로 체험** 또는 **웹�
 
 | 버전 | 바로 가기 | 주요 내용 |
 | --- | --- | --- |
-| 현재 배포본 | [main](https://github.com/harok7054-gif/david-journey) · [전체 ZIP](https://github.com/harok7054-gif/david-journey/archive/refs/heads/main.zip) | v2 게임과 최신 실행 안내 |
+| 현재 배포본 | [main](https://github.com/harok7054-gif/david-journey) · [전체 ZIP](https://github.com/harok7054-gif/david-journey/archive/refs/heads/main.zip) | 최신 게임과 실행 안내 |
+| v3 | [소스](https://github.com/harok7054-gif/david-journey/tree/v3) · [ZIP](https://github.com/harok7054-gif/david-journey/archive/refs/heads/v3.zip) | YOLO 추론 최적화, 팔 동작 즉시 표시, 동시 투창 완화 |
 | v2 | [소스](https://github.com/harok7054-gif/david-journey/tree/v2) · [ZIP](https://github.com/harok7054-gif/david-journey/archive/refs/heads/v2.zip) | 오른손 3초 선택, 참가자 추적, 구간별 난이도, 시범 안무와 앉은 모드 |
 | v1 | [소스](https://github.com/harok7054-gif/david-journey/tree/v1) · [ZIP](https://github.com/harok7054-gif/david-journey/archive/refs/heads/v1.zip) | 중앙에 선 한 사람을 기준으로 진행하는 첫 버전 |
 
-[현장 사용 안내와 출처](게임%20사용%20안내.md) · [v1 기획과 구현](docs/v1.md) · [v2 구현과 시험 기록](docs/v2.md)
+[현장 사용 안내와 출처](게임%20사용%20안내.md) · [v1 기획과 구현](docs/v1.md) · [v2 구현과 시험 기록](docs/v2.md) · [v3 변경과 시험 기록](docs/v3.md)
 
 <details>
 <summary>개발용 실행, 테스트, 단일 HTML 다시 만들기</summary>
@@ -169,7 +173,7 @@ python tests/browser.py
 **단일 HTML 재생성**은 소스나 그림을 수정한 뒤 Python 3와 Pillow가 준비된 환경에서 진행합니다. 이 도구들은 게임을 플레이할 때는 필요하지 않습니다.
 
 ```sh
-python tools/build-offline.py . portable/david-journey-v2.html --split-model
+python tools/build-offline.py . portable/david-journey-v3.html --split-model
 python tools/build-offline.py . david-journey-offline.html
 ```
 

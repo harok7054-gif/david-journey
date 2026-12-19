@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 URL = "http://127.0.0.1:8766/"
-PORTABLE = (ROOT / "portable/david-journey-v2.html").as_uri()
+PORTABLE = (ROOT / "portable/david-journey-v3.html").as_uri()
 SHOTS = os.getenv("DAVID_TEST_SCREENSHOTS")
 FAST_CLOCK = """
 // Only step the game's render callback. Keep actual browser audio, storage and input events.
@@ -171,11 +171,11 @@ def keyboard_game(p):
     expect(p.locator("#clock")).to_have_text("30초")
     expect(p.locator("#hp")).to_have_attribute("aria-label","하트 3개")
     time = 0
-    for i,start in enumerate([1,5.6,10,13.4,16.8,20,22.1,24.2,26.3,28.4]):
+    for i,start in enumerate([1,5.6,10,13.4,16.8,20,22.15,25,27.15]):
         advance(start+.15-time)
         hold("ArrowRight" if i%2==0 else "ArrowLeft",.3)
         time=start+.45
-    advance(2)
+    advance(30.2-time)
     expect(p.locator("#panelTitle")).to_have_text("언약궤 축제의 춤")
     p.click("#audio")
     action("준비 완료")
@@ -228,6 +228,7 @@ def recovery(p):
     pose("down")
     expect(p.locator("#hint")).to_contain_text("노란색")
     pose("left")
+    expect(p.locator("#choice0")).to_have_class("choice held", timeout=500)
     expect(p.locator("#hint")).to_contain_text("연습 성공")
     pose("down")
     expect(p.locator("#clock")).to_have_text("1 / 5")
@@ -275,6 +276,8 @@ def check_model(p):
     # No stub worker here. Chromium supplies a generic fake video pattern, not a person.
     p.click("#camera")
     p.wait_for_function("parseInt(document.querySelector('#calStats').textContent)>=3",timeout=35000)
+    size=p.locator("#calStats").inner_text()
+    assert "×" in size and "640×640" not in size, size
     p.locator("#panelbtns").get_by_text("처음 화면").click()
     assert p.locator("video").evaluate("v=>v.srcObject===null")
 
@@ -305,7 +308,7 @@ def export_portable(browser):
             p.close()
             print("PASS exported standalone",check.__name__,flush=True)
         keyboard=Path(tmp) / "keyboard.html"
-        shutil.copyfile(ROOT / "portable/david-journey-v2.html",keyboard)
+        shutil.copyfile(ROOT / "portable/david-journey-v3.html",keyboard)
         p,errors=open_page(browser,keyboard.as_uri(),FAST_CLOCK)
         p.click("#camera")
         expect(p.locator("#visionStatus")).to_contain_text("모델 파일")

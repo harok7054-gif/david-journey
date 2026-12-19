@@ -3,7 +3,7 @@ import {Settings} from "./settings.js";
 import {DancePlayer} from "./music.js";
 import {Character,rig,danceRig} from "./character.js";
 import {Scene} from "./scene.js";
-import {actions,baseline,rightRaised,smoothPose,valid} from "./pose.js";
+import {actions,baseline,rightRaised,PoseMotion,valid} from "./pose.js";
 import {Vision} from "./camera.js";
 import {PlayerLock} from "./tracking.js";
 
@@ -60,7 +60,7 @@ function home(){
   $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
   $("calStats").textContent="";stats=null;
   vision.stop();screen="home";mode="key";winDelay=0;game.begin();base=null;live=null;tracker=null;keyMove=0;missing=false;
-  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v2";
+  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3";
   $("footerLeft").textContent="영적 황제, 다윗";$("footerRight").textContent="세계로교회 크리스마스";$("toast").textContent="";
 }
 function newSession(){
@@ -70,7 +70,7 @@ function newSession(){
 }
 function beginKey(retain=false){
   if(!retain)newSession();
-  if(live && base && game.stage===1)keyMove=actions(live,base,game.seated).move;
+  if(live && base && game.stage===1)keyMove=actions(live.at(performance.now()),base,game.seated).move;
   vision.stop();mode="key";live=null;base=null;tracker=null;missing=false;game.seated=false;
   $("headinfo").title="";game.resetInput();
   play();note("키보드 모드 · 화면 아래 안내를 따라 하세요.",2);
@@ -152,9 +152,13 @@ function reportFrame(people,person,ms,latency){
   if(person && valid(person.j,tracker.seated,true))stats.strict++;
   if(person && valid(person.j,tracker.seated))stats.accepted++;
   const pct=n=>Math.round(n/stats.frames*100)+"%";
-  const report=stats.frames+"프레임　검출 "+pct(stats.detected)+"　자세 v1 "+pct(stats.strict)+" / v2 "+pct(stats.accepted);
-  $("calStats").textContent=report;
-  $("headinfo").title=report+"　추론 "+Math.round(ms)+" ms · 전체 "+Math.round(latency)+" ms";
+  const now=performance.now();
+  if(stats.updated && now-stats.updated<250)return;
+  stats.updated=now;
+  const report=stats.frames+"프레임　검출 "+pct(stats.detected)+"　자세 "+pct(stats.accepted);
+  const timing=vision.width+"×"+vision.height+"　추론 "+Math.round(ms)+" ms · 캡처부터 결과 "+Math.round(latency)+" ms";
+  if(screen==="cal")$("calStats").textContent=report+"　"+timing;
+  $("headinfo").title=report+"　엄격 기준 "+pct(stats.strict)+"　"+timing;
 }
 function onPeople(people,ms,latency,capturedAt){
   if(!tracker || mode!=="cam" || screen==="home" || document.hidden || dialog==="lost" || missing==="confirm")return;
@@ -176,7 +180,8 @@ function onPeople(people,ms,latency,capturedAt){
     };
     visionStatus(instructions[phase]);
     if(phase!=="locked")return;
-    base=baseline(person.j);live=person.j;lastGood=now;
+    base=baseline(person.j);live=new PoseMotion();
+    live.push(person.j,capturedAt,now);lastGood=now;
     game.resetInput();
     play();note(game.stage===0?"참가자 고정 완료 · 두 손을 먼저 내려 주세요.":"참가자 고정 완료 · 이어서 진행합니다.",2);
     return;
@@ -185,7 +190,8 @@ function onPeople(people,ms,latency,capturedAt){
     missing=phase;
     return;
   }
-  live=smoothPose(live,person.j,now-lastGood);
+  live.push(person.j,capturedAt,now);
+  live.partial=frame.partial;
   sample++;lastGood=now;
   if(missing){
     missing=false;
@@ -270,7 +276,7 @@ function updateHud(){
   }else if(st===1){
     const phase=phaseAt(game.elapsed);
     $("reference").textContent="사울의 궁정　·　"+waves[phase].label+"　·　30초 동안 버티기";
-    $("prompt").textContent=["줄무늬가 보이면 옆으로 피하세요.","속도가 빨라져요. 빈 곳으로 이동하세요.","마지막 10초! 두 줄무늬를 함께 피하세요."][phase];
+    $("prompt").textContent=["줄무늬가 보이면 옆으로 피하세요.","속도가 빨라져요. 빈 곳으로 이동하세요.","두 줄이 보이면 빈 곳을 찾아 피하세요."][phase];
     $("hint").textContent=mode==="cam"?"발을 옮기거나 몸을 기울이세요. 요나단의 하트는 손으로 받으세요.":"← → 이동　·　A 또는 D로 해당 손 들기　·　하트 주머니를 손에 닿게 하세요.";
   }else{
     $("reference").textContent="다윗성　·　사무엘하 6장　|　"+(game.elapsed>=20?"추가 시간 ":"남은 시간 ")+Math.max(0,Math.ceil((game.elapsed>=20?30:20)-game.elapsed))+"초　·　"+(sound?trackInfo:"소리 꺼짐");
@@ -317,14 +323,17 @@ function step(now){
   const dt=Math.min(.075,Math.max(0,(now-prev)/1000));prev=now;
   if(screen==="play" && scene){
     const lost=trackingPause();
-    const input=mode==="key"?keysInput(dialog?0:dt):live&&base?actions(live,base,$("seated").checked):neutral;
+    const pose=live?.at(now);
+    const input=mode==="key"?keysInput(dialog?0:dt):pose&&base
+      ? actions(game.stage===1?pose:live.target,base,game.seated,live.raw):neutral;
     if(mode==="cam"){
       input.seated=game.seated;
       input.frame=sample;
+      if(live?.partial){input.moves={};input.partial=true;}
     }
     const j=game.stage===2 && mode==="key" && input.dance
       ? danceRig(danceCue(game.beats).move,input.dance,1,372)
-      : rig(game.stage,input.move,mode==="cam"?live:null,vision.aspect||1,game.seated,input,game.score);
+      : rig(game.stage,input.move,pose,vision.aspect||1,game.seated,input,game.score);
     if(!dialog && !lost && !document.hidden)game.tick(dt,input,j);
     if(game.stage===2)syncMusic();
     scene.draw(game,j,now/1000);

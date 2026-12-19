@@ -1,4 +1,4 @@
-import {clamp,shapes,spearAt,giftAt,point,waves,danceCue} from "./engine.js";
+import {clamp,shapes,spearAt,giftAt,point,spearTiming,danceCue} from "./engine.js";
 import {danceRig} from "./character.js";
 function line(c,a,b,color,w){
   c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.strokeStyle=color;c.lineWidth=w;c.lineCap="round";c.stroke();
@@ -26,7 +26,7 @@ function collisionEdge(c,layer,j){
 function spearPaint(c,s){
   c.save();const seg=spearAt(s);
   if(!seg?.falling){
-    const a=s.age<waves[s.phase].warning ? .32 : .17;c.fillStyle="rgba(172,52,38,"+a+")";c.fillRect(s.x-26,139,52,401);
+    const a=s.age<spearTiming(s).warning ? .32 : .17;c.fillStyle="rgba(172,52,38,"+a+")";c.fillRect(s.x-26,139,52,401);
     c.save();c.beginPath();c.rect(s.x-26,139,52,401);c.clip();
     for(let y=120;y<610;y+=34)line(c,point(s.x-38,y),point(s.x+35,y-42),"rgba(255,216,125,.60)",5);
     c.restore();mark(c,s.x,159,"!","#fff0aa","#873d28",30);

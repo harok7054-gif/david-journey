@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="media-src 'self' blob: data:; connect-src 'self' blob: data:">
-<title>다윗의 여정 v2 · 바로 실행 데모</title><link rel="icon" href="data:,"><style>*{box-sizing:border-box} [hidden]{display:none!important}
+<title>다윗의 여정 v3 · 바로 실행 데모</title><link rel="icon" href="data:,"><style>*{box-sizing:border-box} [hidden]{display:none!important}
 :root{font-family:"Malgun Gothic","맑은 고딕",system-ui,sans-serif;color:#f9f2df;background:#10182a}
 body{margin:0;min-height:100dvh;display:grid;place-items:center}
 button{font:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #ffcf67;outline-offset:3px}
@@ -93,9 +93,12 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 #settings #manualPage{display:block;padding:1.8cqw 8cqw 3cqw;font-size:1.25cqw}
 #manualPage h3{margin:2cqw 0 .8cqw;border-top:1px solid #c8bb9e;padding-top:1cqw;color:#80542e;font-size:1.53cqw}
 #manualPage p{margin:.5cqw 0}
+
+#skipPractice{color:#263650;font-size:1.04cqw;margin-top:.25cqw;padding:.18cqw .05cqw}
+.choice:disabled{opacity:1}
 </style></head>
 <body><main id="board">
-<header><div class="brand"><i class="stripes"></i><span>세계로교회 대학부</span></div><div class="headinfo" id="headinfo">오프라인 데모 · v2</div>
+<header><div class="brand"><i class="stripes"></i><span>세계로교회 대학부</span></div><div class="headinfo" id="headinfo">오프라인 데모 · v3</div>
 <nav><button id="admin" hidden>관리자 설정</button><button id="audio" aria-label="소리 켜기" title="소리 전환">소리 꺼짐</button><button id="pause" hidden>일시정지</button><button id="full" title="전체 화면 (F)">⛶ 전체 화면</button></nav></header>
 <section id="home">
 <div class="hero"></div><div class="intro"><div class="series"><i></i> 영적 황제, 다윗</div>
@@ -141,7 +144,7 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 </section>
 <section id="playarea" hidden><div id="stageview"><canvas id="world" width="1280" height="540" aria-label="밀빛 다윗을 조종하는 게임 무대"></canvas>
 <div class="stageflag"><span id="chaptercount"></span><h2 id="stagetitle"></h2></div><div class="meters"><div id="hp" aria-label="남은 하트"></div><span id="clock"></span></div><div id="toast" role="status"></div></div>
-<div id="dock"><div class="copy"><small id="reference"></small><strong id="prompt"></strong><p id="hint"></p></div><div id="answers"><div class="choice" id="choice0"><small>왼손</small><b></b></div><div class="choice" id="choice1"><small>오른손</small><b></b></div></div><div id="beatbar" hidden></div></div></section>
+<div id="dock"><div class="copy"><small id="reference"></small><strong id="prompt"></strong><p id="hint"></p><button type="button" id="skipPractice" class="textbtn" hidden>연습 건너뛰고 첫 문제</button></div><div id="answers"><button type="button" class="choice" id="choice0"><small>왼손</small><b></b></button><button type="button" class="choice" id="choice1"><small>오른손</small><b></b></button></div><div id="beatbar" hidden></div></div></section>
 <div id="overlay" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
 <div id="eyebrow" class="series"></div><h2 id="panelTitle"></h2><p id="panelText"></p>
 <div id="cameraUI" hidden><div class="preview"><video id="video" autoplay muted playsinline></video><canvas id="guide"></canvas><strong id="holdTime">3초</strong></div><div class="calrow"><span id="visionStatus" role="status"></span><label><input id="seated" type="checkbox"> 앉아서 진행</label></div><div class="calmeter"><i id="calfill"></i></div><small id="calStats"></small></div>
@@ -163,7 +166,7 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 
 1. 인터넷이 되는 곳에서 GitHub의 main 전체 ZIP을 받아 Windows PC에 모두 압축 해제합니다. 이전 버전의 게임 탭과 검은색 실행 창은 먼저 닫습니다. 폴더 안 파일을 따로 옮기지 마세요.
 2. TV에 화면을 연결하고 웹캠을 화면 위 중앙에 둡니다. 한 사람의 양손과 발이 들어오는 위치를 표시합니다. 대기 줄은 촬영 범위 옆으로 빼고, 양옆에 한 걸음 움직일 공간을 비웁니다. 앉을 사람에게는 움직이지 않는 의자를 준비합니다.
-3. **게임 시작.cmd**를 두 번 클릭합니다. 검은색 창을 열어 두세요. 같은 PC의 Edge 또는 Chrome에서 `http://127.0.0.1:8766/`을 엽니다. 압축 해제 후 인터넷 없이 사용합니다. 일반 `index.html`을 직접 열면 모듈을 읽지 못할 수 있습니다.
+3. **게임 시작.cmd**를 두 번 클릭합니다. 처음 화면 상단에 v3가 보이는지 확인하세요. 검은색 창을 열어 두세요. 같은 PC의 Edge 또는 Chrome에서 `http://127.0.0.1:8766/`을 엽니다. 압축 해제 후 인터넷 없이 사용합니다. 일반 `index.html`을 직접 열면 모듈을 읽지 못할 수 있습니다.
 4. 메인 화면 오른쪽 위 ‘관리자 설정’에서 퀴즈와 음원을 확인합니다. ‘처음 화면으로’를 누릅니다. 게임 소리는 새로 열 때 꺼져 있습니다. ‘소리 꺼짐’을 눌러 켜고 스피커 음량을 확인하세요. F는 전체 화면 전환입니다. 설정에서 글을 쓰는 동안에는 상단 버튼을 사용하세요.
 5. ‘웹캠으로 시작’ → 카메라 허용. 처음에는 모델을 여는 시간이 필요합니다. 다른 사람이 없는 상태에서 TV에 나오는 미리보기를 먼저 확인하세요. 카메라를 쓰지 않으려면 ‘키보드로 체험’으로 세 장면을 모두 진행할 수 있습니다.
 
@@ -186,7 +189,7 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 
 **02　사울의 창 피하기**　퀴즈에서 남은 하트를 갖고 30초를 버팁니다. 줄무늬는 창이 떨어질 위치입니다. 몸을 옆으로 옮기거나 상체를 기울이세요. 키보드는 ← →로 이동합니다. 경고가 뜬 뒤 이동하면 창은 따라오지 않습니다.
 
-- 10초마다 빨라지고 마지막 10초에는 줄무늬가 두 개씩 보일 때도 있습니다. 창이 아래로 떨어질 때 화면 속 다윗의 머리, 몸통 또는 팔다리와 닿으면 하트 1개가 줄고 1초간 보호됩니다.
+- 마지막 10초에는 창이 한 개, 두 개, 한 개, 두 개 순서로 나옵니다. 두 줄무늬가 함께 뜨면 아래로 떨어지기까지 1.75초가 있으니 빈 곳으로 유도하세요. 한 개일 때는 1.30초입니다. 창이 아래로 떨어질 때 화면 속 다윗의 머리, 몸통 또는 팔다리와 닿으면 하트 1개가 줄고 1초간 보호됩니다.
 - 약 8초와 20초에 요나단의 하트 주머니가 나옵니다. 화면 속 손을 주머니에 겹치면 1개씩 최대 3개까지 회복합니다. 키보드에서는 A로 왼손, D로 오른손을 듭니다. 하트가 없으면 ‘이 장면 다시’로 퀴즈 점수를 유지하고 하트 3개, 30초로 다시 시작합니다.
 
 **03　언약궤 축제의 춤**　왼쪽은 참가자, 오른쪽은 시범입니다. 금색 원과 화살표를 보세요. 동작마다 왼쪽 한 번, 오른쪽 한 번씩 총 8칸을 채웁니다. 기본 20초가 지나면 10초를 더 줍니다. 실패하면 ‘이 장면 다시’로 퀴즈와 궁정 기록을 유지하고 첫 동작부터 합니다.
@@ -218,6 +221,7 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 - **카메라 권한 거부·다른 앱 사용 중**　브라우저 주소 옆 사이트 권한과 Windows 카메라 접근 설정을 확인합니다. 화상 회의 앱을 닫고 USB 연결을 확인한 후 ‘카메라 다시 연결’. 허용이 어려우면 ‘키보드로 체험’ 또는 ‘키보드로 이어가기’를 누르세요. 권한 변경을 위해 새로 고쳐야 한다면 먼저 키보드로 이번 차례를 마치는 편이 좋습니다.
 - **오른손 3초가 차지 않음**　왼손을 내리고 한 명만 오른손을 듭니다. 역광, 화면 끝에 잘린 발·손목, 너무 먼 위치부터 조정하세요. 앉은 모드는 어깨·양팔·골반이 보여야 합니다. 미리보기 아래 프레임 수가 늘어나는지 봅니다. 검출률은 사람이 보인 비율이고 자세 수치는 관절 조건을 만족한 비율입니다.
 - **사람이 지나감·영상 멈춤**　잠깐 가려지면 게임이 기다립니다. 구분이 어렵거나 약 1.5초 이상 놓치면 운영자가 다시 선택해야 합니다. 새 영상이나 인식 결과가 약 6초간 오지 않으면 연결을 중단합니다. 모델을 처음 여는 시간은 별도입니다. 화면이 멈췄다고 느끼면 P로 먼저 멈추고 복구하세요.
+- **손이 늦거나 끊겨 보임**　미리보기 아래에서 ‘추론’과 ‘캡처부터 결과’ 시간을 확인하세요. 게임 중에는 ‘웹캠 · YOLO’ 위에 마우스를 올리세요. 두 수치 모두 카메라 노출과 TV 표시까지의 전체 지연은 포함하지 않습니다. 카메라와 조명을 조정하고 영상 앱을 닫아 보세요. Windows에서는 전체 ZIP의 ‘게임 시작.cmd’를 사용하고 TV에 게임 모드가 있다면 켜 보세요.
 - **동작이 안 맞음**　화면 아래 자세 안내를 확인합니다. 양손을 내렸다가 한쪽만 올리거나, 시범 동작을 짧게 유지하세요. 같은 사람이 서기에서 앉기로 전환할 때는 P → ‘참가자 다시 선택’에서 ‘앉아서 진행’을 켜고 다시 등록합니다. 인식이 불안정하면 무리하게 큰 동작을 요구하지 말고 키보드로 이어갑니다.
 - **음악이 안 들림**　게임 소리, 탭 음소거, Windows 출력 장치와 TV·스피커 음량 순으로 확인합니다. ‘재생 차단’이면 소리를 껐다 켜세요. 이번 차례는 화면만 보고 진행해도 됩니다. 차례가 끝난 뒤 ‘사용’ 체크와 미리듣기를 확인하고 재생이 안 되는 파일을 교체합니다.
 - **저장 실패·목록이 비어 있음**　같은 PC, 브라우저 프로필, 주소와 포트인지 확인합니다. ‘이 탭에서만’ 안내가 보이면 탭을 닫거나 새로 고치지 마세요. 공간이 부족하면 불필요한 등록 곡을 확인 후 삭제하고 다시 시도합니다. 기존 곡 교체 저장이 실패하면 기존 목록이 유지됩니다.
@@ -228,14 +232,14 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 - 게임은 마이크를 요청하지 않습니다. 이 PC에서 YOLO가 17개 신체 지점을 추정하고 골반 위치, 어깨 폭, 몸통 길이, 옷 색 등으로 선택한 사람을 따라갑니다. 얼굴로 신원을 확인하지 않습니다. 옷과 체형이 비슷하거나 사람이 겹치면 혼동할 수 있어 운영자가 확인해야 합니다. 게임은 영상이나 자세 기록을 파일로 남기거나 외부로 보내지 않습니다.
 - 퀴즈는 localStorage, 곡 이름과 음원 복사본은 IndexedDB를 사용합니다. 게임은 설정과 파일을 GitHub나 다른 서버로 전송하지 않습니다. 같은 주소와 프로필을 사용하는 사람은 설정을 볼 수 있습니다. 개인 정보가 담긴 파일명을 사용하지 마세요.
 - 같은 PC에서도 다른 브라우저, 프로필, `localhost`와 `127.0.0.1`, 다른 포트는 저장 공간이 다릅니다. 한 탭에서 운영하세요. 사생활 보호 창, 사이트 데이터 삭제, 저장 공간 정리로 설정이 사라질 수 있습니다. 원본을 따로 보관하고 행사 전 새로 열어 확인하세요.
-- 서버 없이 시연할 때는 ZIP의 `portable` 폴더에서 `david-journey-v2.html`을 엽니다. HTML만 있어도 키보드, 관리자 설정, 매뉴얼이 작동합니다. 웹캠은 같은 폴더에 `david-journey-model.js`도 있어야 합니다.
+- 서버 없이 시연할 때는 ZIP의 `portable` 폴더에서 `david-journey-v3.html`을 엽니다. HTML만 있어도 키보드, 관리자 설정, 매뉴얼이 작동합니다. 웹캠은 같은 폴더에 `david-journey-model.js`도 있어야 합니다.
 - 모델까지 한 파일로 옮기려면 위의 두 파일을 함께 둔 채 HTML을 열고 ‘관리자 설정’ → ‘한 파일로 저장’을 누릅니다. 다운로드된 `david-journey-offline.html`은 혼자서도 웹캠 모델을 불러옵니다. 기본 문제와 원본 게임만 복사하며 편집한 문제와 등록한 음원은 넣지 않습니다.
 - 직접 여는 파일은 브라우저와 경로에 따라 카메라 권한이나 설정 저장이 제한됩니다. Windows 실행본과 설정을 공유하지 않습니다. 현장에서는 ‘게임 시작.cmd’를 권장합니다.
 
 ## 8. 개장 전 리허설과 마감
 
 1. 인터넷을 끊은 상태에서 실행합니다. 문제와 등록 곡을 확인하고 소리를 켭니다. 키보드로 연습에서 12초 이상 기다려도 하트 3개가 유지되는지 확인합니다.
-2. 연습 후 문제를 풀어 보세요. 창이 예고될 때마다 옆으로 움직여 30초를 채웁니다. 춤을 시작하고 P로 음악과 시간이 함께 멈추는지 봅니다. 이어서 8칸을 채우고 ‘다음 참가자’를 눌러 초기화를 확인합니다.
+2. 연습에서 왼손과 오른손을 번갈아 들고, 팔과 노란색 표시가 곧바로 따라오는지 확인합니다. 0.6초 이전에 내리면 선택이 취소되고, 유지하면 확정되어야 합니다. 연습 후 문제를 풀어 보세요. 창이 예고될 때마다 옆으로 움직여 30초를 채웁니다. 춤을 시작하고 P로 음악과 시간이 함께 멈추는지 봅니다. 이어서 8칸을 채우고 ‘다음 참가자’를 눌러 초기화를 확인합니다.
 3. 현장 조명에서 두 명이 번갈아 등록합니다. 다른 한 명은 옆을 지나가 봅니다. 원래 참가자가 잠시 자리를 비운 뒤 대기자에게 조작이 넘어가지 않는지, 다시 선택과 키보드 전환에서 진행 기록이 유지되는지 확인합니다. 앉은 자세와 TV에 보이는 범위도 확인합니다.
 4. 마감 때 ‘다음 참가자’로 카메라를 끕니다. 공용 PC라면 보관할 원본을 먼저 확인한 뒤 필요에 따라 기본 문제를 복원하고 등록 곡을 삭제합니다. 게임 탭을 닫고 검은색 창에서 Ctrl+C를 눌러 서버를 종료하세요.
 </script>
@@ -324,7 +328,133 @@ if (isNode) isPthread = (await import('worker_threads')).workerData === 'em-pthr
 // When running as a pthread, construct a new instance on startup
 isPthread && ortWasmThreaded();
 </script>
-<script type="text/plain" id="offline-worker">/* YOLOv8 COCO pose, single-class raw output [1,56,8400]. */
+<script type="text/plain" id="offline-worker">/* YOLOv8 COCO pose, single-class raw output [1,56,anchors]. */
+// Loaded in the pose worker only. Keep the original YOLOv8n weights and offline
+// sidecar intact. This export has a static head, so resizing images alone would
+// still run 640x640 convolutions. Rebuild its grids once per camera connection.
+function inputSize(aspect,threads){
+  if(!(aspect>0) || !Number.isFinite(aspect))aspect=16/9;
+  const ratio=Math.max(aspect,1/aspect);
+  // Less padding on wide cameras. Keep more detail on the threaded local server.
+  const wide=threads>1?512:416;
+  const short=Math.min(wide,Math.ceil(wide/ratio/32)*32);
+  return aspect>=1?[wide,short]:[short,wide];
+}
+
+function resizePoseModel(bytes,width,height){
+  if(![width,height].every(n=>Number.isInteger(n) && n>=128 && n<=640 && n%32===0))
+    throw Error("Unsupported pose dimensions");
+  // A minimal length-delimited protobuf traversal. Unchanged fields, including
+  // all convolution parameters, are copied verbatim. Fail closed on other exports.
+  const join=parts=>{
+    const out=new Uint8Array(parts.reduce((n,a)=>n+a.length,0));
+    let at=0;
+    for(const p of parts){out.set(p,at);at+=p.length;}
+    return out;
+  };
+  const number=n=>{
+    const a=[];
+    while(n>=128){a.push((n&127)|128);n>>>=7;}
+    return Uint8Array.from([...a,n]);
+  };
+  function edit(message,change){
+    let pos=0;
+    function read(){
+      let n=0;
+      for(let shift=0;shift<32 && pos<message.length;shift+=7){
+        const byte=message[pos++];
+        n|=(byte&127)<<shift;
+        if(!(byte&128))return n;
+      }
+      throw Error("Unexpected ONNX varint");
+    }
+    const parts=[];
+    while(pos<message.length){
+      const start=pos,key=read(),kind=key&7;
+      if(kind!==0 && kind!==2)throw Error("Unexpected ONNX field");
+      const size=read();
+      const value=kind===2?message.subarray(pos,pos+size):size;
+      if(kind===2)pos+=size;
+      if(pos>message.length || size<0)throw Error("Truncated ONNX field");
+      const next=change(key>>>3,value);
+      if(next===undefined)parts.push(message.subarray(start,pos));
+      else if(kind===0)parts.push(number(key),number(next));
+      else parts.push(number(key),number(next.length),next);
+    }
+    return join(parts);
+  }
+  const encoder=new TextEncoder(),decoder=new TextDecoder();
+  const count=width*height/1024*21;
+  const centers=new Float32Array(2*count),corners=new Float32Array(2*count);
+  const strides=new Float32Array(count);
+  let i=0;
+  for(const s of [8,16,32]){
+    for(let y=0;y<height/s;y++)for(let x=0;x<width/s;x++,i++){
+      centers[i]=x+.5;centers[i+count]=y+.5;
+      corners[i]=x;corners[i+count]=y;
+      strides[i]=s;
+    }
+  }
+  const grids=new Map([
+    ["Constant_13",centers],["Constant_14",centers],["Constant_16",strides],
+    ["Constant_23",corners],["Constant_24",strides]
+  ]);
+  const shapes=new Set(["dfl/Constant","dfl/Constant_1"]);
+  let replaced=0;
+  function node(data){
+    let name;
+    return edit(data,(field,value)=>{
+      if(field===3)name=decoder.decode(value).replace(/^\/model\.22\//,"");
+      if(field!==5 || !(grids.has(name) || shapes.has(name)))return;
+      return edit(value,(attr,tensor)=>attr===5?edit(tensor,(key,v)=>{
+        if(key===1 && v===8400)return count;
+        if(key!==9)return;
+        replaced++;
+        if(grids.has(name)){
+          const grid=grids.get(name);
+          if(v.length!==grid.length/count*8400*4)throw Error("Unexpected anchor grid");
+          return new Uint8Array(grid.buffer);
+        }
+        const shape=v.slice(),view=new DataView(shape.buffer);
+        if(view.getBigInt64(shape.length-8,true)!==8400n)throw Error("Unexpected DFL shape");
+        view.setBigInt64(shape.length-8,BigInt(count),true);
+        return shape;
+      }):undefined);
+    });
+  }
+  function dimensions(info,expected,next){
+    let index=0;
+    function descend(data,level){
+      return edit(data,(k,v)=>{
+        if(k!==[2,1,2,1,1][level])return;
+        if(level<4)return descend(v,level+1);
+        if(v!==expected[index])throw Error("Unexpected model shape");
+        return next[index++];
+      });
+    }
+    const result=descend(info,0);
+    if(index!==expected.length)throw Error("Unexpected model rank");
+    replaced++;
+    return result;
+  }
+  const result=edit(bytes,(field,value)=>{
+    if(field===7)return edit(value,(k,v)=>{
+      if(k===1)return node(v);
+      if(k===11)return dimensions(v,[1,3,640,640],[1,3,height,width]);
+      if(k===12)return dimensions(v,[1,56,8400],[1,56,count]);
+    });
+    if(field===14){
+      let imageSize=false;
+      return edit(value,(k,v)=>{
+        if(k===1)imageSize=decoder.decode(v)==="imgsz";
+        if(k===2 && imageSize)return encoder.encode("["+height+", "+width+"]");
+      });
+    }
+  });
+  if(replaced!==9)throw Error("Unknown pose model");
+  return result;
+}
+
 /*!
  * ONNX Runtime Web v1.20.1
  * Copyright (c) Microsoft Corporation. All rights reserved.
@@ -336,16 +466,29 @@ typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
 ort.env.wasm.numThreads=1;
 
 let session,inputName,outputName,input;
-const size=640;
-let context;
+let width,height,context;
+async function openModel(bytes,aspect){
+  const options={executionProviders:["wasm"],graphOptimizationLevel:"all"};
+  [width,height]=inputSize(aspect,ort.env.wasm.numThreads);
+  try{
+    const fast=resizePoseModel(bytes,width,height);
+    session=await ort.InferenceSession.create(fast,options);
+  }catch{
+    // Preserve camera support if this export or runtime cannot use the fast shape.
+    width=height=640;
+    session=await ort.InferenceSession.create(bytes,options);
+  }
+  inputName=session.inputNames[0];outputName=session.outputNames[0];
+  input=new ort.Tensor("float32",new Float32Array(3*width*height),[1,3,height,width]);
+}
 function readPixels(data){
   if(!data.bitmap)return new Uint8ClampedArray(data.pixels);
   const {px,py,w,h}=data.box;
   try{
     context.fillStyle="#727272";
-    context.fillRect(0,0,size,size);
+    context.fillRect(0,0,width,height);
     context.drawImage(data.bitmap,px,py,w,h);
-    return context.getImageData(0,0,size,size).data;
+    return context.getImageData(0,0,width,height).data;
   }finally{data.bitmap.close();}
 }
 
@@ -360,8 +503,8 @@ function shirtColors(j,rgba){
     let count=0;
     for(let y=xy[1]-radius;y<=xy[1]+radius;y++){
       for(let x=xy[0]-radius;x<=xy[0]+radius;x++){
-        if(x<0 || y<0 || x>=size || y>=size)continue;
-        const index=(y*size+x)*4;
+        if(x<0 || y<0 || x>=width || y>=height)continue;
+        const index=(y*width+x)*4;
         for(let k=0;k<3;k++)sums[k]+=rgba[index+k];
         count++;
       }
@@ -405,22 +548,22 @@ self.onmessage=async({data})=>{
       const wasmUrl=URL.createObjectURL(new Blob([data.wasm],{type:"application/wasm"}));
       try{
         ort.env.wasm.wasmPaths={mjs:moduleUrl,wasm:wasmUrl};
-        session=await ort.InferenceSession.create(new Uint8Array(data.model),{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+        await openModel(new Uint8Array(data.model),data.aspect);
       }finally{URL.revokeObjectURL(moduleUrl);URL.revokeObjectURL(wasmUrl);}
-      inputName=session.inputNames[0];outputName=session.outputNames[0];
-      input=new ort.Tensor("float32",new Float32Array(3*size*size),[1,3,size,size]);
-      try{context=new OffscreenCanvas(size,size).getContext("2d",{willReadFrequently:true});}
+      try{context=new OffscreenCanvas(width,height).getContext("2d",{willReadFrequently:true});}
       catch{context=null;}
-      self.postMessage({type:"ready",bitmap:!!context});return;
+      self.postMessage({type:"ready",bitmap:!!context,width,height});return;
     }
     let rgba;
     try{rgba=readPixels(data);}
     catch{self.postMessage({type:"fallback"});return;}
-    const rgb=input.data,area=size*size;
+    const rgb=input.data,area=width*height;
     for(let i=0,p=0;i<area;i++,p+=4){rgb[i]=rgba[p]/255;rgb[i+area]=rgba[p+1]/255;rgb[i+2*area]=rgba[p+2]/255;}
     const start=performance.now(),outputs=await session.run({[inputName]:input}),out=outputs[outputName];
-    const people=decode(out,rgba);out.dispose();
-    self.postMessage({type:"frame",people,ms:performance.now()-start,frameId:data.frameId});
+    try{
+      const people=decode(out,rgba);
+      self.postMessage({type:"frame",people,ms:performance.now()-start,frameId:data.frameId});
+    }finally{out.dispose();}
   }catch(e){self.postMessage({type:"error",message:String(e?.message||e)});}
 };
 
@@ -7700,11 +7843,15 @@ function touch(a,b,c,d,r) {
 const waves=[
   {starts:[1,5.6],warning:1,flight:1.55,speed:230,label:"첫 물결"},
   {starts:[10,13.4,16.8],warning:.85,flight:1.05,speed:315,label:"두 번째 물결"},
-  {starts:[20,22.1,24.2,26.3,28.4],warning:.7,flight:.60,speed:485,label:"마지막 물결"}
+  {starts:[20,22.15,25,27.15],warning:.7,flight:.60,speed:485,label:"마지막 물결"}
 ];
 function phaseAt(seconds){return seconds<10?0:seconds<20?1:2;}
+// Paired lanes need more time to choose a safe side. The next warning waits
+// until both tails have cleared the play area, even in the last ten seconds.
+const paired={warning:1,flight:.75,speed:380};
+function spearTiming(s){return s.pair?paired:waves[s.phase];}
 function spearAt(s) {
-  const {warning,flight,speed}=waves[s.phase];
+  const {warning,flight,speed}=spearTiming(s);
   const origin=point(640,99),end=point(s.x,169);
   const t=s.age-warning;
   if(t<0)return null;
@@ -7765,7 +7912,7 @@ class Journey {
     this.practice=stage===0?"lower":null;
     this.events=[];
     this.stage=stage;this.status="play";this.elapsed=0;this.feedback=null;this.feedbackTime=0;this.questionTime=0;
-    this.hold=0;this.hand=-1;this.release=true;this.neutralTime=0;this.spears=[];this.gift=null;
+    this.hold=0;this.hand=-1;this.handFrame=null;this.release=true;this.neutralTime=0;this.signalGap=0;this.spears=[];this.gift=null;
     this.waveIndex=0;this.giftIndex=0;this.invul=0;this.lastBeat=-1;this.beats=0;this.reason="";
     this.beatHold=0;this.cueStarted=0;this.beatFrame=null;this.pulse=-1;
   }
@@ -7774,23 +7921,31 @@ class Journey {
     if(this.stage===1)this.life=3;
     this.enter(this.stage);
   }
+  clearGesture(){
+    this.hold=0;this.hand=-1;this.handFrame=null;this.neutralTime=0;
+  }
   resetInput(){
-    this.hold=0;this.hand=-1;this.beatHold=0;this.beatFrame=null;
-    this.release=true;this.neutralTime=0;
-    if(this.practice==="choose")this.practice="lower";
+    this.clearGesture();
+    this.beatHold=0;this.beatFrame=null;
+    this.release=true;this.signalGap=0;
+  }
+  skipPractice(){
+    if(!this.practice || this.status!=="play")return;
+    this.practice=null;
+    this.resetInput();
   }
   end(reason){this.status="fail";this.reason=reason;this.events.push("fail");}
   answer(side){
     const q=this.questions[this.index],ok=q.correct===side;
     if(ok)this.score++;else this.life--;
-    this.feedback={ok,side};this.feedbackTime=1.45;this.hold=0;this.hand=-1;
+    this.feedback={ok,side};this.feedbackTime=1.45;this.hold=0;this.hand=-1;this.handFrame=null;
     this.events.push(ok?"yes":"no");
   }
   tick(dt,input,rig){
     if(this.status!=="play")return;
     if(!this.practice)this.elapsed+=dt;
     if(this.stage===0)this.quiz(dt,input);
-    else if(this.stage===1)this.dodge(dt,rig);
+    else if(this.stage===1)this.dodge(dt,rig,input.partial);
     else this.dance(dt,input);
   }
   quiz(dt,input){
@@ -7801,6 +7956,12 @@ class Journey {
       if(this.index===this.questions.length-1){this.status="between";return;}
       this.index++;this.feedback=null;this.questionTime=0;this.release=true;this.neutralTime=0;
     }
+    if(input.hand===null){
+      this.signalGap+=dt;
+      if(this.signalGap>=.75)this.clearGesture();
+      return;
+    }
+    this.signalGap=0;
     // Never carry the calibration pose, a practice choice or a held key into a timed answer.
     if(this.release){
       this.neutralTime=input.hand===-1 && input.lowered!==false?this.neutralTime+dt:0;
@@ -7813,18 +7974,18 @@ class Journey {
     }
     if(!this.practice)this.questionTime+=dt;
     if(input.hand===0 || input.hand===1){
-      if(input.hand!==this.hand)this.hold=0;
+      if(input.hand!==this.hand){this.hold=0;this.handFrame=input.frame;}
       this.hand=input.hand;this.hold+=dt;
-      if(this.hold>=.60){
+      if(this.hold>=.60 && (input.frame==null || this.handFrame!==input.frame)){
         if(this.practice){
           this.practice="release";this.resetInput();this.events.push("practice");
         }else this.answer(this.hand);
         return;
       }
-    } else {this.hold=0;this.hand=-1;}
+    } else {this.hold=0;this.hand=-1;this.handFrame=null;}
     if(this.questionTime>=12)this.answer(-1);
   }
-  dodge(dt,j){
+  dodge(dt,j,partial=false){
     this.invul=Math.max(0,this.invul-dt);
     const center=clamp((j[11].x+j[12].x)/2,105,1175);
     if(this.giftIndex<2 && this.elapsed>=[8,20][this.giftIndex]){
@@ -7836,8 +7997,9 @@ class Journey {
     }
     const wave=waveTimes[this.waveIndex];
     if(wave && this.elapsed>=wave.time){
-      for(const x of targets(center,this.gift,wave)){
-        this.spears.push({x,age:0,phase:wave.phase,hit:false});
+      const lanes=targets(center,this.gift,wave);
+      for(const x of lanes){
+        this.spears.push({x,age:0,phase:wave.phase,pair:lanes.length===2,hit:false});
       }
       this.waveIndex++;
       this.events.push("warning");
@@ -7863,7 +8025,7 @@ class Journey {
       const g=this.gift;
       g.age+=dt;
       const p=giftAt(g);
-      if([j[9],j[10]].some(w=>distance(w,p)<35)){
+      if(!partial && [j[9],j[10]].some(w=>distance(w,p)<35)){
         this.life=Math.min(3,this.life+1);
         this.gift=null;
         this.events.push("gift");
@@ -7900,7 +8062,7 @@ class Journey {
   }
 }
 
-return {chapters,questions,quizLimits,validateQuiz,clamp,point,mix,distance,shapes,waves,phaseAt,spearAt,dances,danceCue,giftAt,Journey};
+return {chapters,questions,quizLimits,validateQuiz,clamp,point,mix,distance,shapes,waves,phaseAt,spearTiming,spearAt,dances,danceCue,giftAt,Journey};
 })();
 parts.character=(()=>{
 const {clamp,point,mix,distance}=parts.engine;
@@ -8149,7 +8311,7 @@ class Character {
 return {rig,danceRig,Character};
 })();
 parts.scene=(()=>{
-const {clamp,shapes,spearAt,giftAt,point,waves,danceCue}=parts.engine;
+const {clamp,shapes,spearAt,giftAt,point,spearTiming,danceCue}=parts.engine;
 const {danceRig}=parts.character;
 function line(c,a,b,color,w){
   c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.strokeStyle=color;c.lineWidth=w;c.lineCap="round";c.stroke();
@@ -8177,7 +8339,7 @@ function collisionEdge(c,layer,j){
 function spearPaint(c,s){
   c.save();const seg=spearAt(s);
   if(!seg?.falling){
-    const a=s.age<waves[s.phase].warning ? .32 : .17;c.fillStyle="rgba(172,52,38,"+a+")";c.fillRect(s.x-26,139,52,401);
+    const a=s.age<spearTiming(s).warning ? .32 : .17;c.fillStyle="rgba(172,52,38,"+a+")";c.fillRect(s.x-26,139,52,401);
     c.save();c.beginPath();c.rect(s.x-26,139,52,401);c.clip();
     for(let y=120;y<610;y+=34)line(c,point(s.x-38,y),point(s.x+35,y-42),"rgba(255,216,125,.60)",5);
     c.restore();mark(c,s.x,159,"!","#fff0aa","#873d28",30);
@@ -8283,7 +8445,8 @@ return {Scene};
 })();
 parts.pose=(()=>{
 const {mix,clamp}=parts.engine;
-const primary = [5,6,9,10,11,12];
+const torso = [5,6,11,12];
+const wrists = [9,10];
 const upper = [7,8];
 const limbs = [7,8,13,14,15,16];
 const visible = (p,min) => p && p.c>=min && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
@@ -8294,8 +8457,12 @@ function unpack(d,b) {
   return {j,center:mix(j[11],j[12],.5),size:d.h/b.h,score:d.confidence,colors:d.colors};
 }
 
+function visibleTorso(j){
+  return !!j && torso.every(i=>visible(j[i],.5));
+}
+
 function valid(j,seated,strict=false){
-  if(!j || !primary.every(i=>visible(j[i],.5)))return false;
+  if(!visibleTorso(j) || !wrists.every(i=>visible(j[i],.5)))return false;
   let weak=0;
   for(const i of seated?upper:limbs){
     if(visible(j[i],.50))continue;
@@ -8304,11 +8471,18 @@ function valid(j,seated,strict=false){
   return true;
 }
 
-function rightRaised(j){
-  // Only the right hand may be up. A high left wrist or both hands are ambiguous.
+function rightRaised(j,holding=false){
+  // The threshold is firmer when selecting than when keeping an established pose.
   if(![5,6,9,10].every(i=>visible(j[i],.5)))return false;
-  const margin=Math.max(.025,Math.abs(j[6].x-j[5].x)*.2);
+  const width=Math.abs(j[6].x-j[5].x);
+  const margin=holding?Math.max(.012,width*.12):Math.max(.025,width*.2);
   return j[10].y<j[6].y-margin && j[9].y>j[5].y+.012;
+}
+
+function uncertainRaisedHand(j){
+  const left=visible(j[9],.5),right=visible(j[10],.5);
+  return (!left || !right) &&
+    (!left || j[9].y>j[5].y) && (!right || j[10].y<j[6].y);
 }
 
 function baseline(j){
@@ -8320,16 +8494,19 @@ function baseline(j){
 
 const direction = (x,threshold) => x>threshold ? 1 : x< -threshold ? -1 : 0;
 
-function actions(j,b,seated){
+// A gesture is a measurement, not a display sample. Shoulder crossings should
+// be seen immediately and a missing wrist must never count as a release.
+function actions(j,b,seated,signal=j){
   const hip=mix(j[11],j[12],.5),s=mix(j[5],j[6],.5);
-  const upL=j[9].y<j[5].y-.025,upR=j[10].y<j[6].y-.025;
+  const handsVisible=wrists.every(i=>visible(signal[i],.5));
+  const upL=signal[9].y<signal[5].y-.025,upR=signal[10].y<signal[6].y-.025;
   const shoulder=((s.x-hip.x)-(b.shoulder.x-b.hip.x))/b.width;
   const shift=(hip.x-b.hip.x)/b.width;
   const wrist=((j[9].x+j[10].x)/2-s.x)/b.width;
   const tilt=(j[6].y-j[5].y-b.slope)/b.height;
   const moves={
     lean:direction(Math.abs(shoulder)>.13?shoulder:tilt,.095),
-    reach:upL===upR?0:upL?-1:1,
+    reach:!handsVisible || upL===upR?0:upL?-1:1,
     sweep:direction(wrist,.28),
     wing:direction((j[7].y-j[5].y-j[8].y+j[6].y)/b.height,.21)
   };
@@ -8345,28 +8522,70 @@ function actions(j,b,seated){
     const step=(feet.x-hip.x-b.feet.x+b.hip.x)/b.width;
     moves.step=spread>.19 ? direction(step,.08) : 0;
   }
-  // A wrist hovering at shoulder height is neither a selection nor a deliberate release.
-  const lowered=j[9].y>j[5].y+.012 && j[10].y>j[6].y+.012;
-  return {hand:upL&&upR?2:upL?0:upR?1:-1,lowered,moves,
+  // Unknown wrist positions cannot choose an answer or satisfy the release gate.
+  const hand=handsVisible?(upL&&upR?2:upL?0:upR?1:-1):null;
+  const lowered=handsVisible && signal[9].y>signal[5].y+.012 && signal[10].y>signal[6].y+.012;
+  return {hand,lowered,moves,
     move:clamp(.8*(shift*(seated?1.6:.82)+shoulder*(seated?1.7:.65)),-1,1)};
 }
 
+function crossing(before,after,wrist){
+  const shoulder=wrist-4;
+  const up=j=>j[wrist].y<j[shoulder].y-.025;
+  return visible(after[wrist],.5) && (!visible(before[wrist],.5) || up(before)!==up(after));
+}
+
 function smoothPose(previous,current,dt){
-  if(!previous || dt>400)return current;
-  // Time-based smoothing keeps short wrist and ankle movements responsive on slower PCs.
-  return current.map((v,i)=>{
-    const weight=clamp(1-Math.exp(-dt/(v.c<.5?110:48)),.28,.94);
-    return {...mix(previous[i],v,weight),c:v.c};
+  if(!previous || dt<=0 || dt>400)return current;
+  const scale=Math.max(.08,(current[11].y+current[12].y-current[5].y-current[6].y)/2);
+  const fast=[crossing(previous,current,9),crossing(previous,current,10)];
+  return current.map((p,i)=>{
+    const last=previous[i];
+    const min=wrists.includes(i) ? .5 : .35;
+    if(!visible(p,min))return {...last,c:0};
+    if(!visible(last,min) || (i>=5 && i<=10 && fast[(i-5)%2]))return p;
+    // Dampen sub-joint jitter, follow intentional motion without a long filter tail.
+    const change=Math.hypot(p.x-last.x,p.y-last.y)/scale;
+    const motion=clamp((change-.012)/.105,0,1);
+    const quiet=clamp(1-Math.exp(-dt/(p.c<.5?200:120)),.12,.46);
+    return {...mix(last,p,quiet+(.97-quiet)*motion),c:p.c};
   });
 }
 
-return {unpack,valid,rightRaised,baseline,actions,smoothPose};
+// Only the presentation follows this short arc. It never extrapolates a limb,
+// invents another camera sample or feeds a synthetic dance/quiz gesture.
+class PoseMotion {
+  push(j,capturedAt,now){
+    const dt=capturedAt-this.capturedAt;
+    const before=this.target;
+    const reset=!before || !(dt>0) || dt>400 || now-this.arrived>400;
+    this.start=reset?j:this.at(now);
+    this.target=reset?j:smoothPose(before,j,dt);
+    this.raw=j;
+    this.capturedAt=capturedAt;
+    this.arrived=now;
+    this.duration=reset?0:clamp(.87*dt,16,125);
+    this.fast=reset?[]:wrists.map(i=>crossing(before,j,i));
+  }
+  at(now){
+    if(!this.duration || now>=this.arrived+this.duration)return this.target;
+    const t=clamp((now-this.arrived)/this.duration,0,1);
+    // Start moving on the first paint. A raised/lowered arm bypasses the ramp.
+    return this.target.map((p,i)=>{
+      if(i>=5 && i<=10 && this.fast[(i-5)%2])return p;
+      return {...mix(this.start[i],p,.17+.83*t),c:p.c};
+    });
+  }
+}
+
+return {unpack,visibleTorso,valid,rightRaised,uncertainRaisedHand,baseline,actions,smoothPose,PoseMotion};
 })();
 parts.tracking=(()=>{
-const {baseline,rightRaised,valid}=parts.pose;
+const {baseline,rightRaised,uncertainRaisedHand,valid,visibleTorso}=parts.pose;
 const {clamp,distance,mix}=parts.engine;
 const LOCK_MS=3000;
-const MAX_GAP=550;
+const MIN_FRAME_WINDOW=550;
+const MAX_FRAME_WINDOW=1200;
 const torso=[5,6,11,12];
 
 function profile(p){
@@ -8413,6 +8632,8 @@ class PlayerLock {
   constructor(seated=false){
     this.seated=seated;
     this.locked=false;
+    this.lastFrame=null;
+    this.frameInterval=null;
     this.resetCandidate();
   }
   resetCandidate(){
@@ -8421,10 +8642,33 @@ class PlayerLock {
     this.anchor=null;
     this.velocity={x:0,y:0};
     this.lastSeen=null;
+    this.lastFull=null;
     this.started=null;
+    this.skippedFrame=false;
     this.recovery=null;
     this.lostAt=null;
     this.needConfirmation=false;
+  }
+  get frameWindow(){
+    return this.frameInterval===null
+      ? 850
+      : clamp(this.frameInterval*1.65,MIN_FRAME_WINDOW,MAX_FRAME_WINDOW);
+  }
+  observeFrame(now){
+    const window=this.frameWindow;
+    if(this.lastFrame===null){
+      this.lastFrame=now;
+      return window;
+    }
+    const interval=now-this.lastFrame;
+    if(interval<=0)return window;
+    this.lastFrame=now;
+    if(interval<=MAX_FRAME_WINDOW){
+      this.frameInterval=this.frameInterval===null
+        ? interval
+        : this.frameInterval+(interval-this.frameInterval)*.35;
+    }
+    return window;
   }
   closerToBystander(p){
     // Prevent a stationary neighbour in similar clothing from inheriting a vacant lock.
@@ -8447,26 +8691,53 @@ class PlayerLock {
     this.last=p;
     this.lastSeen=now;
   }
-  update(people,now){
-    const ready=people.filter(p=>valid(p.j,this.seated));
+  update(people,now,torsoOnly=false){
+    const window=this.observeFrame(now);
+    const ready=people.filter(p=>torsoOnly?visibleTorso(p.j):valid(p.j,this.seated));
+    // Bridge a single person's brief limb occlusion only after a full-body match.
+    // Never relax identity, enrolment or recovery, or carry a partial pose forward.
+    let partial=false;
+    if(!torsoOnly && this.locked && this.lastFull!==null && now-this.lastFull<=220 &&
+       !this.needConfirmation && this.lostAt===null && !this.others.length &&
+       !ready.length && people.length===1 && visibleTorso(people[0].j)){
+      const p=people[0];
+      const limbs=this.seated?[7,8,9,10]:[7,8,9,10,13,14,15,16];
+      const weak=limbs.filter(i=>{
+        const {x,y,c}=p.j[i];
+        return !(c>=.5 && x>=0 && x<=1 && y>=0 && y<=1);
+      });
+      if(weak.length<=2 && cost(p,this.anchor,this.last,this.last.center,now-this.lastSeen,false)<.8){
+        ready.push(p);
+        partial=true;
+      }
+    }
     if(!this.locked){
       const raised=people.filter(p=>rightRaised(p.j));
-      const p=raised[0];
-      if(raised.length===1 && this.last && !ready.includes(p) && now-this.lastSeen<220 &&
-          [5,6,11,12].every(i=>p.j[i].c>=.5) && distance(p.center,this.last.center)<this.anchor.width*.28){
-        // A single weak ankle does not erase a continuously observed raised hand.
-        return {phase:"holding",person:p,progress:(this.lastSeen-this.started)/LOCK_MS};
-      }
-      if(raised.length!==1 || !ready.includes(p)){
+      const gap=now-this.lastSeen;
+      const continuing=this.last && gap>0 && gap<=window;
+      const nearby=continuing && raised.length<=1 ? people.filter(p=>
+        torso.every(i=>p.j[i].c>=.5) &&
+        distance(p.center,this.last.center)<this.anchor.width*.40 &&
+        !this.closerToBystander(p) &&
+        cost(p,this.anchor,this.last,this.last.center,gap,false)<=.95) : [];
+      const same=nearby.length===1?nearby[0]:null;
+      const p=raised[0]??(same && rightRaised(same.j,true)?same:null);
+      if(raised.length>1 || !ready.includes(p)){
+        // Keep the last confirmed progress for one weak observation of the same participant.
+        if(same && !this.skippedFrame && (!p || p===same) && (p || uncertainRaisedHand(same.j))){
+          this.skippedFrame=true;
+          return {phase:"holding",person:same,progress:(this.lastSeen-this.started)/LOCK_MS};
+        }
         this.resetCandidate();
         return {phase:raised.length>1?"multiple":p?"incomplete":"search",progress:0};
       }
-      const gap=now-this.lastSeen;
-      if(this.last && (gap>MAX_GAP || gap<=0 || this.closerToBystander(p) ||
+      const continuousGap=window+(this.skippedFrame?Math.min(this.frameInterval??0,window):0);
+      if(this.last && (gap>continuousGap || gap<=0 || this.closerToBystander(p) ||
           cost(p,this.anchor,this.last,this.last.center,gap,false)>.95)){
         this.resetCandidate();
       }
       if(!this.last)this.started=now;
+      this.skippedFrame=false;
       this.remember(p,now,ready);
       const progress=clamp((now-this.started)/LOCK_MS,0,1);
       this.locked=progress===1;
@@ -8474,7 +8745,7 @@ class PlayerLock {
     }
 
     const dt=now-this.lastSeen;
-    if(dt>MAX_GAP && this.lostAt===null)this.lostAt=this.lastSeen;
+    if(dt>window && this.lostAt===null)this.lostAt=this.lastSeen;
     if(dt>1500)this.needConfirmation=true;
     const forecast=Math.min(160,Math.max(0,dt));
     const predicted={x:this.last.center.x+this.velocity.x*forecast,y:this.last.center.y+this.velocity.y*forecast};
@@ -8498,7 +8769,7 @@ class PlayerLock {
     }
     if(this.lostAt!==null){
       const duration=this.needConfirmation?850:now-this.lastSeen<250?0:400;
-      if(this.recovery && (now-this.recovery.last>MAX_GAP ||
+      if(this.recovery && (now-this.recovery.last>window ||
           distance(this.recovery.center,person.center)>this.anchor.width*.48))this.recovery=null;
       this.recovery??={start:now};
       this.recovery.last=now;
@@ -8509,7 +8780,8 @@ class PlayerLock {
       this.recovery=null;
     }
     this.remember(person,now,ready);
-    return {phase:"locked",person};
+    if(!partial)this.lastFull=torsoOnly?null:now;
+    return {phase:"locked",person,partial};
   }
 }
 
@@ -8556,21 +8828,24 @@ class Vision {
         if(data.type==="error"){this.failed(data.message);return;}
         if(data.type==="ready"){
           this.watch(gen);
+          this.width=data.width||640;
+          this.height=data.height||640;
           this.bitmap=!!data.bitmap && typeof createImageBitmap==="function";
           this.status("참가자 한 분만 오른손을 들어 주세요.");
         }else if(data.type==="fallback"){
           this.bitmap=false;
-        }else if(data.frameId===this.sequence){
+        }else if(data.type==="frame" && data.frameId===this.sequence){
           this.watch(gen);
           const people=data.people.map(x=>unpack(x,this.box));
           this.result(people,data.ms,performance.now()-this.captureTime,this.captureTime);
-        }
-        // Schedule exactly one fresh video frame after each completed prediction.
-        this.schedule(gen);
+        }else return;
+        // Consume the latest frame immediately. Never queue work behind a running inference.
+        this.capture(gen);
       };
+      const aspect=this.video.videoWidth/this.video.videoHeight;
       const [wasm,model]=await Promise.all([unpackAsset("offline-wasm"),unpackAsset("offline-model")]);
       if(gen!==this.generation)return;
-      w.postMessage({type:"load",wasm,model,module:document.getElementById("offline-module").textContent},[wasm,model]);
+      w.postMessage({type:"load",aspect,wasm,model,module:document.getElementById("offline-module").textContent},[wasm,model]);
     }catch(e){
       if(gen!==this.generation)return;
       this.stop();
@@ -8583,7 +8858,23 @@ class Vision {
   }
   schedule(gen){
     if(gen!==this.generation)return;
-    this.timer=setTimeout(()=>this.capture(gen),8);
+    // A hidden calibration video may stop delivering presentation callbacks.
+    const next=()=>{
+      if(gen!==this.generation || this.waiting!==next)return;
+      this.cancelWait();
+      this.capture(gen);
+    };
+    this.waiting=next;
+    if(this.video.requestVideoFrameCallback && this.video.cancelVideoFrameCallback){
+      this.frameRequest=this.video.requestVideoFrameCallback(next);
+      this.timer=setTimeout(next,40);
+    }else this.timer=setTimeout(next,8);
+  }
+  cancelWait(){
+    this.waiting=null;
+    clearTimeout(this.timer);
+    if(this.frameRequest!=null)this.video.cancelVideoFrameCallback(this.frameRequest);
+    this.frameRequest=null;
   }
   failed(message){this.stop();this.status(message,true);}
   async capture(gen){
@@ -8596,9 +8887,10 @@ class Vision {
     }
     this.mediaTime=vid.currentTime;
     this.frames=frames;
-    const scale=Math.min(640/vid.videoWidth,640/vid.videoHeight);
+    const {width,height}=this;
+    const scale=Math.min(width/vid.videoWidth,height/vid.videoHeight);
     const w=Math.round(vid.videoWidth*scale),h=Math.round(vid.videoHeight*scale);
-    const px=Math.floor((640-w)/2),py=Math.floor((640-h)/2);
+    const px=Math.floor((width-w)/2),py=Math.floor((height-h)/2);
     this.box={w,h,px,py};
     this.aspect=vid.videoWidth/vid.videoHeight;
     this.captureTime=performance.now();
@@ -8619,19 +8911,19 @@ class Vision {
     try{
       if(!this.ctx){
         const surface=document.createElement("canvas");
-        surface.width=surface.height=640;
+        surface.width=width;surface.height=height;
         this.ctx=surface.getContext("2d",{willReadFrequently:true});
       }
       this.ctx.fillStyle="#727272";
-      this.ctx.fillRect(0,0,640,640);
+      this.ctx.fillRect(0,0,width,height);
       this.ctx.drawImage(vid,px,py,w,h);
-      const pixels=this.ctx.getImageData(0,0,640,640).data.buffer;
+      const pixels=this.ctx.getImageData(0,0,width,height).data.buffer;
       this.worker.postMessage({...message,pixels},[pixels]);
     }catch{this.failed("카메라 화면을 읽을 수 없습니다. 다시 연결하세요.");}
   }
   stop(){
     this.generation++;
-    clearTimeout(this.timer);
+    this.cancelWait();
     clearTimeout(this.deadline);
     this.worker?.terminate();
     this.worker=null;
@@ -9086,7 +9378,7 @@ const {Settings}=parts.settings;
 const {DancePlayer}=parts.music;
 const {Character,rig,danceRig}=parts.character;
 const {Scene}=parts.scene;
-const {actions,baseline,rightRaised,smoothPose,valid}=parts.pose;
+const {actions,baseline,rightRaised,PoseMotion,valid}=parts.pose;
 const {Vision}=parts.camera;
 const {PlayerLock}=parts.tracking;
 const $=id=>document.getElementById(id);
@@ -9142,7 +9434,7 @@ function home(){
   $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
   $("calStats").textContent="";stats=null;
   vision.stop();screen="home";mode="key";winDelay=0;game.begin();base=null;live=null;tracker=null;keyMove=0;missing=false;
-  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="오프라인 데모 · v2";
+  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="오프라인 데모 · v3";
   $("footerLeft").textContent="영적 황제, 다윗";$("footerRight").textContent="세계로교회 크리스마스";$("toast").textContent="";
 }
 function newSession(){
@@ -9152,7 +9444,7 @@ function newSession(){
 }
 function beginKey(retain=false){
   if(!retain)newSession();
-  if(live && base && game.stage===1)keyMove=actions(live,base,game.seated).move;
+  if(live && base && game.stage===1)keyMove=actions(live.at(performance.now()),base,game.seated).move;
   vision.stop();mode="key";live=null;base=null;tracker=null;missing=false;game.seated=false;
   $("headinfo").title="";game.resetInput();
   play();note("키보드 모드 · 화면 아래 안내를 따라 하세요.",2);
@@ -9190,7 +9482,8 @@ function recovery(){
 }
 function visionStatus(msg,error=false){
   const friendly={NotAllowedError:"브라우저 주소 옆의 카메라 권한을 허용한 뒤 다시 연결하세요.",NotFoundError:"웹캠을 연결한 뒤 다시 연결하세요.",NotReadableError:"다른 앱의 카메라 사용을 닫은 뒤 다시 연결하세요."};
-  $("visionStatus").textContent=friendly[msg]||msg;
+  const status=$("visionStatus"),message=friendly[msg]||msg;
+  if(status.textContent!==message)status.textContent=message;
   if(error){
     cameraError=$("visionStatus").textContent;
     if(screen==="play" && game.status==="play")recovery();
@@ -9233,15 +9526,19 @@ function reportFrame(people,person,ms,latency){
   if(person && valid(person.j,tracker.seated,true))stats.strict++;
   if(person && valid(person.j,tracker.seated))stats.accepted++;
   const pct=n=>Math.round(n/stats.frames*100)+"%";
-  const report=stats.frames+"프레임　검출 "+pct(stats.detected)+"　자세 v1 "+pct(stats.strict)+" / v2 "+pct(stats.accepted);
-  $("calStats").textContent=report;
-  $("headinfo").title=report+"　추론 "+Math.round(ms)+" ms · 전체 "+Math.round(latency)+" ms";
+  const now=performance.now();
+  if(stats.updated && now-stats.updated<250)return;
+  stats.updated=now;
+  const report=stats.frames+"프레임　검출 "+pct(stats.detected)+"　자세 "+pct(stats.accepted);
+  const timing=vision.width+"×"+vision.height+"　추론 "+Math.round(ms)+" ms · 캡처부터 결과 "+Math.round(latency)+" ms";
+  if(screen==="cal")$("calStats").textContent=report+"　"+timing;
+  $("headinfo").title=report+"　엄격 기준 "+pct(stats.strict)+"　"+timing;
 }
 function onPeople(people,ms,latency,capturedAt){
   if(!tracker || mode!=="cam" || screen==="home" || document.hidden || dialog==="lost" || missing==="confirm")return;
   const now=performance.now();
   if(screen==="play" && now-lastGood>1500){missing="confirm";return;}
-  const frame=tracker.update(people,capturedAt);
+  const frame=tracker.update(people,capturedAt,game.stage===0);
   if(screen==="play" && tracker.needConfirmation){missing="confirm";return;}
   const {person,phase,progress}=frame;
   const candidate=person??people.find(p=>rightRaised(p.j))??people[0];
@@ -9253,11 +9550,12 @@ function onPeople(people,ms,latency,capturedAt){
     const hint=tracker.seated?"어깨부터 골반, 두 손까지 보여 주세요.":"손과 발이 보이게 서서 오른손만 들어 주세요.";
     const instructions={
       search:hint, multiple:"여러 분이 손을 들었어요. 참가자 한 분만 들어 주세요.",
-      incomplete:hint,holding:"표시된 분의 오른손을 그대로 유지하세요.",locked:"참가자를 확인했어요."
+      incomplete:tracker.seated?hint:"발까지 화면에 넣거나 ‘앉아서 진행’을 켜고 상체로 조작하세요.",holding:"표시된 분의 오른손을 그대로 유지하세요.",locked:"참가자를 확인했어요."
     };
     visionStatus(instructions[phase]);
     if(phase!=="locked")return;
-    base=baseline(person.j);live=person.j;lastGood=now;
+    base=baseline(person.j);live=new PoseMotion();
+    live.push(person.j,capturedAt,now);lastGood=now;
     game.resetInput();
     play();note(game.stage===0?"참가자 고정 완료 · 두 손을 먼저 내려 주세요.":"참가자 고정 완료 · 이어서 진행합니다.",2);
     return;
@@ -9266,11 +9564,12 @@ function onPeople(people,ms,latency,capturedAt){
     missing=phase;
     return;
   }
-  live=smoothPose(live,person.j,now-lastGood);
+  live.push(person.j,capturedAt,now);
+  live.partial=frame.partial;
   sample++;lastGood=now;
   if(missing){
     missing=false;
-    game.resetInput();
+    if(game.stage!==0)game.resetInput();
     note("다시 인식했어요. 계속해 주세요.");
   }
 }
@@ -9306,9 +9605,10 @@ function trackingPause(){
   if(!vision.stream || gap>1500 || missing==="confirm"){
     recovery();return true;
   }
-  if(gap>500 && !missing)missing="missing";
+  if(gap>tracker.frameWindow && !missing)missing="missing";
   if(!missing)return false;
-  game.resetInput();
+  if(game.stage!==0)game.resetInput();
+  else if(gap>tracker.frameWindow)game.clearGesture();
   const msg=missing==="returning"?"참가자를 확인하고 있어요.":"인식 대기 · 원래 위치로 돌아와 주세요.";
   $("toast").textContent=msg+"　P 진행자 메뉴";
   return true;
@@ -9321,14 +9621,16 @@ function updateHud(){
   $("hp").innerHTML="♥".repeat(game.life)+'<span class="empty">'+"♡".repeat(3-game.life)+"</span>";$("hp").setAttribute("aria-label","하트 "+game.life+"개");
   $("clock").textContent=game.practice?"연습":st===0?(game.index+1)+" / 5":st===1?Math.max(0,Math.ceil(30-game.elapsed))+"초":game.beats+" / 8박";
   $("answers").hidden=st!==0;$("beatbar").hidden=st!==2;
+  const skip=$("skipPractice");
+  if(skip)skip.hidden=!game.practice;
   if(st===0){
     const cam=mode==="cam",lower=cam?"양손을 어깨 아래로 내려 주세요.":"양쪽 방향키에서 손을 떼세요.";
     const select=cam?"한쪽 손만 어깨 위로 0.6초 드세요.":"← 또는 → 방향키를 0.6초 누르세요.";
     if(game.practice){
       $("reference").textContent="선택 연습　·　시간과 하트가 줄지 않아요";
-      $("prompt").textContent=game.practice==="choose"?select:lower;
-      $("hint").textContent=game.practice==="lower"?"먼저 준비 자세를 확인할게요.":
-        game.practice==="choose"?"어느 쪽이든 노란색이 가득 차면 성공이에요.":"연습 성공! 준비 자세로 돌아오면 첫 문제가 시작됩니다.";
+      $("prompt").textContent=select;
+      $("hint").textContent=game.practice==="release"?"연습 성공! "+lower:
+        game.release?lower:"어느 쪽이든 노란색이 가득 차면 성공이에요.";
     }else{
       $("reference").textContent=q.reference+"　·　"+q.who+"　|　"+(fb?"정답 풀이":"말씀 퀴즈");
       $("prompt").textContent="“"+(fb?q.line.replace("□",()=>q.answers[q.correct]):q.line)+"”";
@@ -9341,13 +9643,14 @@ function updateHud(){
       box.querySelector("small").textContent=cam?(n?"오른손":"왼손"):(n?"→":"←");
       box.querySelector("b").textContent=value;
       box.querySelector("b").classList.toggle("long",value.length>4);
+      box.disabled=!!game.practice || !!fb;
       box.className="choice"+(fb && n===q.correct?" right":fb && n===fb.side?" wrong":game.hand===n?" held":"");
       box.style.setProperty("--fill",(game.hand===n?clamp(game.hold/.6,0,1)*100:0)+"%");
     }
   }else if(st===1){
     const phase=phaseAt(game.elapsed);
     $("reference").textContent="사울의 궁정　·　"+waves[phase].label+"　·　30초 동안 버티기";
-    $("prompt").textContent=["줄무늬가 보이면 옆으로 피하세요.","속도가 빨라져요. 빈 곳으로 이동하세요.","마지막 10초! 두 줄무늬를 함께 피하세요."][phase];
+    $("prompt").textContent=["줄무늬가 보이면 옆으로 피하세요.","속도가 빨라져요. 빈 곳으로 이동하세요.","두 줄이 보이면 빈 곳을 찾아 피하세요."][phase];
     $("hint").textContent=mode==="cam"?"발을 옮기거나 몸을 기울이세요. 요나단의 하트는 손으로 받으세요.":"← → 이동　·　A 또는 D로 해당 손 들기　·　하트 주머니를 손에 닿게 하세요.";
   }else{
     $("reference").textContent="다윗성　·　사무엘하 6장　|　"+(game.elapsed>=20?"추가 시간 ":"남은 시간 ")+Math.max(0,Math.ceil((game.elapsed>=20?30:20)-game.elapsed))+"초　·　"+(sound?trackInfo:"소리 꺼짐");
@@ -9394,14 +9697,17 @@ function step(now){
   const dt=Math.min(.075,Math.max(0,(now-prev)/1000));prev=now;
   if(screen==="play" && scene){
     const lost=trackingPause();
-    const input=mode==="key"?keysInput(dialog?0:dt):live&&base?actions(live,base,$("seated").checked):neutral;
+    const pose=live?.at(now);
+    const input=mode==="key"?keysInput(dialog?0:dt):pose&&base
+      ? actions(game.stage===1?pose:live.target,base,game.seated,live.raw):neutral;
     if(mode==="cam"){
       input.seated=game.seated;
       input.frame=sample;
+      if(live?.partial){input.moves={};input.partial=true;}
     }
     const j=game.stage===2 && mode==="key" && input.dance
       ? danceRig(danceCue(game.beats).move,input.dance,1,372)
-      : rig(game.stage,input.move,mode==="cam"?live:null,vision.aspect||1,game.seated,input,game.score);
+      : rig(game.stage,input.move,pose,vision.aspect||1,game.seated,input,game.score);
     if(!dialog && !lost && !document.hidden)game.tick(dt,input,j);
     if(game.stage===2)syncMusic();
     scene.draw(game,j,now/1000);
@@ -9425,6 +9731,17 @@ function step(now){
 }
 async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await $("board").requestFullscreen();}catch{note("브라우저에서 F11을 눌러 전체 화면으로 전환하세요.");}}
 $("full").onclick=fullscreen;$("audio").onclick=toggleAudio;$("pause").onclick=pause;
+$("skipPractice")?.addEventListener("click",()=>{
+  if(screen!=="play" || dialog || !game.practice)return;
+  game.skipPractice();updateHud();
+});
+for(const side of [0,1]){
+  $("choice"+side).onclick=()=>{
+    if(screen==="play" && !dialog && game.stage===0 && game.status==="play" && !game.practice && !game.feedback){
+      game.answer(side);updateHud();
+    }
+  };
+}
 $("seated").onchange=()=>{if(screen==="cal" && !cameraError)resetTracking();};
 $("admin").onclick=()=>{
   if(screen!=="home" || dialog)return;

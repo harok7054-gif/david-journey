@@ -106,3 +106,33 @@ test("No-frame watchdog stops stream and worker once, ignoring deadlines from ol
   assert.equal(status.length,1);assert.equal(status[0][1],true);assert.match(status[0][0],/새 영상/);
   assert.equal(vision.stream,null);
 });
+
+test("Camera consumes the freshest frame immediately and cancels duplicate waits",async t=>{
+  let callback,closed=0,decoded=2;
+  const v={videoWidth:1280,videoHeight:720,readyState:3,currentTime:1,
+    getVideoPlaybackQuality:()=>({totalVideoFrames:decoded}),
+    requestVideoFrameCallback:fn=>{callback=fn;return 42;},
+    cancelVideoFrameCallback:id=>assert.equal(id,42)};
+  const vision=new Vision(v,()=>{},()=>{}),messages=[];
+  const old=globalThis.createImageBitmap;
+  globalThis.createImageBitmap=async()=>({close:()=>closed++});
+  t.after(()=>{vision.stop();globalThis.createImageBitmap=old;});
+  Object.assign(vision,{bitmap:true,width:416,height:256,worker:{
+    postMessage:m=>{messages.push(m);m.bitmap.close();},terminate(){}
+  }});
+  await vision.capture(0);
+  assert.equal(messages.length,1);
+  assert.deepEqual(messages[0].box,{w:416,h:234,px:0,py:11});
+  await vision.capture(0);
+  assert.equal(messages.length,1);
+  const stale=callback;
+  v.currentTime=2;decoded=6;callback();
+  await Promise.resolve();
+  assert.equal(messages.length,2);assert.equal(closed,2);
+  v.currentTime=3;decoded=7;stale();
+  await Promise.resolve();assert.equal(messages.length,2);
+  await vision.capture(0);
+  assert.equal(messages.length,3);
+  await vision.capture(0);vision.stop();callback();
+  await Promise.resolve();assert.equal(messages.length,3);
+});
