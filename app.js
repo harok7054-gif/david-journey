@@ -108,7 +108,8 @@ function recovery(){
 }
 function visionStatus(msg,error=false){
   const friendly={NotAllowedError:"브라우저 주소 옆의 카메라 권한을 허용한 뒤 다시 연결하세요.",NotFoundError:"웹캠을 연결한 뒤 다시 연결하세요.",NotReadableError:"다른 앱의 카메라 사용을 닫은 뒤 다시 연결하세요."};
-  $("visionStatus").textContent=friendly[msg]||msg;
+  const status=$("visionStatus"),message=friendly[msg]||msg;
+  if(status.textContent!==message)status.textContent=message;
   if(error){
     cameraError=$("visionStatus").textContent;
     if(screen==="play" && game.status==="play")recovery();
@@ -171,7 +172,7 @@ function onPeople(people,ms,latency,capturedAt){
     const hint=tracker.seated?"어깨부터 골반, 두 손까지 보여 주세요.":"손과 발이 보이게 서서 오른손만 들어 주세요.";
     const instructions={
       search:hint, multiple:"여러 분이 손을 들었어요. 참가자 한 분만 들어 주세요.",
-      incomplete:hint,holding:"표시된 분의 오른손을 그대로 유지하세요.",locked:"참가자를 확인했어요."
+      incomplete:tracker.seated?hint:"발까지 화면에 넣거나 ‘앉아서 진행’을 켜고 상체로 조작하세요.",holding:"표시된 분의 오른손을 그대로 유지하세요.",locked:"참가자를 확인했어요."
     };
     visionStatus(instructions[phase]);
     if(phase!=="locked")return;
@@ -224,7 +225,7 @@ function trackingPause(){
   if(!vision.stream || gap>1500 || missing==="confirm"){
     recovery();return true;
   }
-  if(gap>500 && !missing)missing="missing";
+  if(gap>tracker.frameWindow && !missing)missing="missing";
   if(!missing)return false;
   game.resetInput();
   const msg=missing==="returning"?"참가자를 확인하고 있어요.":"인식 대기 · 원래 위치로 돌아와 주세요.";

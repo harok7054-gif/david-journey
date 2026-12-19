@@ -268,3 +268,40 @@ test("At each new warning the previous wave has cleared both feet, even in the f
   }
   assert.equal(g.waveIndex,10);
 });
+
+test("A slower steady camera can select the player and keep sending game poses",()=>{
+  const t=new PlayerLock();
+  for(const ms of [0,620,1320,1960,2590]){
+    assert.equal(t.update([person(.42,1)],ms).phase,"holding");
+  }
+  assert.equal(t.update([person(.42,1)],3220).phase,"locked");
+  assert.equal(t.update([person(.42)],3910).phase,"locked");
+  assert(t.frameWindow>690);
+});
+
+test("One uncertain wrist keeps the selection display still, until a usable pose confirms it",()=>{
+  const t=new PlayerLock();
+  for(const ms of [0,600,1200,1800,2400])t.update([person(.42,1)],ms);
+  const weak=person(.42,1);weak.j[10].c=.44;
+  const gap=t.update([weak],3000);
+  assert.equal(gap.phase,"holding");
+  assert.equal(gap.progress,.8);
+  assert.equal(t.update([person(.42,1)],3600).phase,"locked");
+});
+
+test("A clearer lowered hand or competing volunteer still resets selection",()=>{
+  const t=new PlayerLock();
+  for(const ms of [0,600,1200,1800,2400])t.update([person(.42,1)],ms);
+  assert.equal(t.update([person(.42)],3000).phase,"search");
+  assert.equal(t.update([person(.42,1)],3600).progress,0);
+  assert.equal(t.update([person(.42,1),person(.7,1)],4200).phase,"multiple");
+});
+
+test("Two consecutive unusable frames cannot complete selection",()=>{
+  const t=new PlayerLock();
+  for(const ms of [0,600,1200,1800,2400])t.update([person(.42,1)],ms);
+  const weak=person(.42,1);weak.j[10].c=.44;
+  assert.equal(t.update([weak],3000).phase,"holding");
+  assert.equal(t.update([weak],3600).phase,"search");
+  assert.equal(t.update([person(.42,1)],4200).progress,0);
+});

@@ -1,8 +1,9 @@
-import {baseline,rightRaised,valid} from "./pose.js";
+import {baseline,rightRaised,uncertainRaisedHand,valid} from "./pose.js";
 import {clamp,distance,mix} from "./engine.js";
 
 export const LOCK_MS=3000;
-const MAX_GAP=550;
+const MIN_FRAME_WINDOW=550;
+const MAX_FRAME_WINDOW=1200;
 const torso=[5,6,11,12];
 
 function profile(p){
@@ -49,6 +50,8 @@ export class PlayerLock {
   constructor(seated=false){
     this.seated=seated;
     this.locked=false;
+    this.lastFrame=null;
+    this.frameInterval=null;
     this.resetCandidate();
   }
   resetCandidate(){
@@ -58,9 +61,31 @@ export class PlayerLock {
     this.velocity={x:0,y:0};
     this.lastSeen=null;
     this.started=null;
+    this.skippedFrame=false;
     this.recovery=null;
     this.lostAt=null;
     this.needConfirmation=false;
+  }
+  get frameWindow(){
+    return this.frameInterval===null
+      ? 850
+      : clamp(this.frameInterval*1.65,MIN_FRAME_WINDOW,MAX_FRAME_WINDOW);
+  }
+  observeFrame(now){
+    const window=this.frameWindow;
+    if(this.lastFrame===null){
+      this.lastFrame=now;
+      return window;
+    }
+    const interval=now-this.lastFrame;
+    if(interval<=0)return window;
+    this.lastFrame=now;
+    if(interval<=MAX_FRAME_WINDOW){
+      this.frameInterval=this.frameInterval===null
+        ? interval
+        : this.frameInterval+(interval-this.frameInterval)*.35;
+    }
+    return window;
   }
   closerToBystander(p){
     // Prevent a stationary neighbour in similar clothing from inheriting a vacant lock.
@@ -84,25 +109,35 @@ export class PlayerLock {
     this.lastSeen=now;
   }
   update(people,now){
+    const window=this.observeFrame(now);
     const ready=people.filter(p=>valid(p.j,this.seated));
     if(!this.locked){
       const raised=people.filter(p=>rightRaised(p.j));
-      const p=raised[0];
-      if(raised.length===1 && this.last && !ready.includes(p) && now-this.lastSeen<220 &&
-          [5,6,11,12].every(i=>p.j[i].c>=.5) && distance(p.center,this.last.center)<this.anchor.width*.28){
-        // A single weak ankle does not erase a continuously observed raised hand.
-        return {phase:"holding",person:p,progress:(this.lastSeen-this.started)/LOCK_MS};
-      }
-      if(raised.length!==1 || !ready.includes(p)){
+      const gap=now-this.lastSeen;
+      const continuing=this.last && gap>0 && gap<=window;
+      const nearby=continuing && raised.length<=1 ? people.filter(p=>
+        torso.every(i=>p.j[i].c>=.5) &&
+        distance(p.center,this.last.center)<this.anchor.width*.40 &&
+        !this.closerToBystander(p) &&
+        cost(p,this.anchor,this.last,this.last.center,gap,false)<=.95) : [];
+      const same=nearby.length===1?nearby[0]:null;
+      const p=raised[0]??(same && rightRaised(same.j,true)?same:null);
+      if(raised.length>1 || !ready.includes(p)){
+        // Keep the last confirmed progress for one weak observation of the same participant.
+        if(same && !this.skippedFrame && (!p || p===same) && (p || uncertainRaisedHand(same.j))){
+          this.skippedFrame=true;
+          return {phase:"holding",person:same,progress:(this.lastSeen-this.started)/LOCK_MS};
+        }
         this.resetCandidate();
         return {phase:raised.length>1?"multiple":p?"incomplete":"search",progress:0};
       }
-      const gap=now-this.lastSeen;
-      if(this.last && (gap>MAX_GAP || gap<=0 || this.closerToBystander(p) ||
+      const continuousGap=window+(this.skippedFrame?Math.min(this.frameInterval??0,window):0);
+      if(this.last && (gap>continuousGap || gap<=0 || this.closerToBystander(p) ||
           cost(p,this.anchor,this.last,this.last.center,gap,false)>.95)){
         this.resetCandidate();
       }
       if(!this.last)this.started=now;
+      this.skippedFrame=false;
       this.remember(p,now,ready);
       const progress=clamp((now-this.started)/LOCK_MS,0,1);
       this.locked=progress===1;
@@ -110,7 +145,7 @@ export class PlayerLock {
     }
 
     const dt=now-this.lastSeen;
-    if(dt>MAX_GAP && this.lostAt===null)this.lostAt=this.lastSeen;
+    if(dt>window && this.lostAt===null)this.lostAt=this.lastSeen;
     if(dt>1500)this.needConfirmation=true;
     const forecast=Math.min(160,Math.max(0,dt));
     const predicted={x:this.last.center.x+this.velocity.x*forecast,y:this.last.center.y+this.velocity.y*forecast};
@@ -134,7 +169,7 @@ export class PlayerLock {
     }
     if(this.lostAt!==null){
       const duration=this.needConfirmation?850:now-this.lastSeen<250?0:400;
-      if(this.recovery && (now-this.recovery.last>MAX_GAP ||
+      if(this.recovery && (now-this.recovery.last>window ||
           distance(this.recovery.center,person.center)>this.anchor.width*.48))this.recovery=null;
       this.recovery??={start:now};
       this.recovery.last=now;

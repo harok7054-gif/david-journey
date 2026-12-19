@@ -21,11 +21,18 @@ export function valid(j,seated,strict=false){
   return true;
 }
 
-export function rightRaised(j){
-  // Only the right hand may be up. A high left wrist or both hands are ambiguous.
+export function rightRaised(j,holding=false){
+  // The threshold is firmer when selecting than when keeping an established pose.
   if(![5,6,9,10].every(i=>visible(j[i],.5)))return false;
-  const margin=Math.max(.025,Math.abs(j[6].x-j[5].x)*.2);
+  const width=Math.abs(j[6].x-j[5].x);
+  const margin=holding?Math.max(.012,width*.12):Math.max(.025,width*.2);
   return j[10].y<j[6].y-margin && j[9].y>j[5].y+.012;
+}
+
+export function uncertainRaisedHand(j){
+  const left=visible(j[9],.5),right=visible(j[10],.5);
+  return (!left || !right) &&
+    (!left || j[9].y>j[5].y) && (!right || j[10].y<j[6].y);
 }
 
 export function baseline(j){
