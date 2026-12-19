@@ -147,8 +147,8 @@ function target(x=.5){
 
 test("The crop follows a moving person without changing their global wrist or hip coordinates",()=>{
   for(const x of [.15,.35,.5,.74,.85]){
-    const t=target(x),box=playerBox(t,16/9,192);
-    assert(box && box.px<=0 && box.w>=192);
+    const t=target(x),box=playerBox(t,16/9,128,160);
+    assert(box && box.px<=0 && box.w>=128);
     const joints=t.person.j.map(p=>[box.px+(1-p.x)*box.w,box.py+p.y*box.h,p.c]);
     const observed=unpack({joints,h:120,confidence:.9},box);
     assert(Math.abs(observed.center.x-x)<1e-6);
@@ -159,7 +159,7 @@ test("The crop follows a moving person without changing their global wrist or hi
   }
   const edge=target();
   edge.person.j[9].x=.225;
-  assert.equal(playerBox(edge,16/9,192),null);
+  assert.equal(playerBox(edge,16/9,128,160),null);
 });
 
 test("Focus is bounded by full-frame reviews, broken tracks, and camera restart",async t=>{
@@ -168,14 +168,17 @@ test("Focus is bounded by full-frame reviews, broken tracks, and camera restart"
   const old=globalThis.createImageBitmap;
   globalThis.createImageBitmap=async()=>({close(){}});
   const vision=new Vision(vid,()=>{},()=>{});
-  Object.assign(vision,{bitmap:true,width:416,height:256,focusSize:192,
+  Object.assign(vision,{bitmap:true,width:416,height:256,focusWidth:128,focusHeight:160,
     worker:{postMessage:m=>results.push(m.focused),terminate(){}}});
   t.after(()=>{vision.stop();globalThis.createImageBitmap=old;});
   async function capture(){vid.currentTime++;await vision.capture(0);}
   await capture();
   vision.target=target();
-  for(let i=0;i<12;i++)await capture();
-  assert.deepEqual(results,[false,...Array(11).fill(true),false]);
+  for(let i=0;i<27;i++)await capture();
+  assert.deepEqual(results,[false,...Array(26).fill(true),false]);
+  for(const wrist of [9,10])vision.target.person.j[wrist].y=.6;
+  for(let i=0;i<23;i++)await capture();
+  assert.deepEqual(results.slice(-23),[...Array(22).fill(true),false]);
   vision.lastOverview-=910;await capture();assert.equal(results.at(-1),false);
   await capture();assert.equal(results.at(-1),true);
   vision.target=null;await capture();assert.equal(results.at(-1),false);
@@ -193,9 +196,33 @@ test("Canvas fallback reads each model's actual dimensions when focus switches",
   const video={videoWidth:1280,videoHeight:720,readyState:3,currentTime:1};
   const vision=new Vision(video,()=>{},()=>{});
   t.after(()=>{vision.stop();globalThis.document=old;});
-  Object.assign(vision,{width:416,height:256,focusSize:192,worker:{postMessage(){},terminate(){}}});
+  Object.assign(vision,{width:416,height:256,focusWidth:128,focusHeight:160,worker:{postMessage(){},terminate(){}}});
   for(const player of [null,target(),null]){
     vision.target=player;video.currentTime++;await vision.capture(0);
   }
-  assert.deepEqual(sizes,[[416,256],[192,192],[416,256]]);
+  assert.deepEqual(sizes,[[416,256],[128,160],[416,256]]);
+});
+
+test("Focus shifts up to accommodate either raised hand without sacrificing a visible foot",()=>{
+  for(const wrist of [9,10]){
+    const person=target();
+    const initial=playerBox(person,16/9,128,160);
+    person.person.j[wrist].y=.105;
+    const shifted=playerBox(person,16/9,128,160);
+    assert(shifted && shifted.py>initial.py);
+    assert(shifted.py+.105*shifted.h>=.08*160);
+    person.person.j[15].y=.93;
+    assert.equal(playerBox(person,16/9,128,160),null);
+  }
+});
+
+test("Weak wrists and tiny players always return to the detector with all three scales",()=>{
+  for(const wrist of [9,10]){
+    const player=target();
+    player.person.j[wrist].c=.69;
+    assert.equal(playerBox(player,16/9,128,160),null);
+  }
+  const small=target();
+  for(const shoulder of [5,6])small.person.j[shoulder].y=.51;
+  assert.equal(playerBox(small,16/9,128,160),null);
 });

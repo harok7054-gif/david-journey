@@ -10,11 +10,11 @@ function inputSize(aspect){
   return aspect>=1?[wide,short]:[short,wide];
 }
 
-function resizePoseModel(bytes,width,height){
+function resizePoseModel(bytes,width,height,focused=false){
   if(![width,height].every(n=>Number.isInteger(n) && n>=128 && n<=640 && n%32===0))
     throw Error("Unsupported pose dimensions");
   // A minimal length-delimited protobuf traversal. Unchanged fields, including
-  // all convolution parameters, are copied verbatim. Fail closed on other exports.
+  // retained convolution parameters, are copied verbatim. Fail closed on other exports.
   const join=parts=>{
     const out=new Uint8Array(parts.reduce((n,a)=>n+a.length,0));
     let at=0;
@@ -37,6 +37,7 @@ function resizePoseModel(bytes,width,height){
       }
       throw Error("Unexpected ONNX varint");
     }
+    let changed=false;
     const parts=[];
     while(pos<message.length){
       const start=pos,key=read(),kind=key&7;
@@ -46,18 +47,24 @@ function resizePoseModel(bytes,width,height){
       if(kind===2)pos+=size;
       if(pos>message.length || size<0)throw Error("Truncated ONNX field");
       const next=change(key>>>3,value);
+      if(next!==undefined)changed=true;
+      if(next===null)continue; // Remove this entire field from the new graph.
       if(next===undefined)parts.push(message.subarray(start,pos));
       else if(kind===0)parts.push(number(key),number(next));
       else parts.push(number(key),number(next.length),next);
     }
-    return join(parts);
+    return changed?join(parts):message;
   }
   const encoder=new TextEncoder(),decoder=new TextDecoder();
-  const count=width*height/1024*21;
+  // Only a confirmed, large player uses the cropped model. It still computes
+  // the entire backbone and neck. The separate stride-8 (small object) head
+  // is unnecessary here. Full-frame scans always keep all three scales.
+  const scales=focused?[16,32]:[8,16,32];
+  const count=scales.reduce((sum,s)=>sum+width*height/(s*s),0);
   const centers=new Float32Array(2*count),corners=new Float32Array(2*count);
   const strides=new Float32Array(count);
   let i=0;
-  for(const s of [8,16,32]){
+  for(const s of scales){
     for(let y=0;y<height/s;y++)for(let x=0;x<width/s;x++,i++){
       centers[i]=x+.5;centers[i+count]=y+.5;
       corners[i]=x;corners[i+count]=y;
@@ -70,10 +77,24 @@ function resizePoseModel(bytes,width,height){
   ]);
   const shapes=new Set(["dfl/Constant","dfl/Constant_1"]);
   let replaced=0;
+  // These names belong to this specific static export. The two concatenations
+  // must lose the same anchors for boxes, keypoints and the regenerated grids.
+  const skipNodes=new Set(["Reshape","Reshape_3","Concat_1","Constant","Constant_4"]);
+  const skipInputs=new Set(["/model.22/Reshape_output_0","/model.22/Reshape_3_output_0"]);
+  let removed=0,weights=0,links=0;
   function node(data){
     let name;
-    return edit(data,(field,value)=>{
-      if(field===3)name=decoder.decode(value).replace(/^\/model\.22\//,"");
+    let omit=false;
+    const output=edit(data,(field,value)=>{
+      if(focused && field===1 && skipInputs.has(decoder.decode(value))){
+        links++;
+        return null;
+      }
+      if(field===3){
+        const full=decoder.decode(value);
+        name=full.replace(/^\/model\.22\//,"");
+        omit=focused && full!==name && (/^cv[234]\.0\//.test(name) || skipNodes.has(name));
+      }
       if(field!==5 || !(grids.has(name) || shapes.has(name)))return;
       return edit(value,(attr,tensor)=>attr===5?edit(tensor,(key,v)=>{
         if(key===1 && v===8400)return count;
@@ -84,12 +105,14 @@ function resizePoseModel(bytes,width,height){
           if(v.length!==grid.length/count*8400*4)throw Error("Unexpected anchor grid");
           return new Uint8Array(grid.buffer);
         }
-        const shape=v.slice(),view=new DataView(shape.buffer);
+        const shape=new Uint8Array(v),view=new DataView(shape.buffer);
         if(view.getBigInt64(shape.length-8,true)!==8400n)throw Error("Unexpected DFL shape");
         view.setBigInt64(shape.length-8,BigInt(count),true);
         return shape;
       }):undefined);
     });
+    if(omit){removed++;return null;}
+    return output;
   }
   function dimensions(info,expected,next){
     let index=0;
@@ -109,6 +132,13 @@ function resizePoseModel(bytes,width,height){
   const result=edit(bytes,(field,value)=>{
     if(field===7)return edit(value,(k,v)=>{
       if(k===1)return node(v);
+      if(focused && k===5){
+        let omit=false;
+        edit(v,(field,tensor)=>{
+          if(field===8)omit=/^model\.22\.cv[234]\.0\./.test(decoder.decode(tensor));
+        });
+        if(omit){weights++;return null;}
+      }
       if(k===11)return dimensions(v,[1,3,640,640],[1,3,height,width]);
       if(k===12)return dimensions(v,[1,56,8400],[1,56,count]);
     });
@@ -120,6 +150,7 @@ function resizePoseModel(bytes,width,height){
       });
     }
   });
+  if(focused && (removed!==26 || weights!==18 || links!==2))throw Error("Unknown focus head");
   if(replaced!==9)throw Error("Unknown pose model");
   return result;
 }

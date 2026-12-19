@@ -22,7 +22,7 @@ async function openModel(bytes,aspect){
   }
   // Keep both shapes ready, but run exactly one inference per captured frame.
   // The smaller session is optional on machines with limited memory.
-  try{focus=await prepare(resizePoseModel(bytes,192,192),192,192);}
+  try{focus=await prepare(resizePoseModel(bytes,128,160,true),128,160);}
   catch{focus=null;}
 }
 function readPixels(data,{width,height,context}){
@@ -93,7 +93,7 @@ self.onmessage=async({data})=>{
       await openModel(new Uint8Array(await response.arrayBuffer()),data.aspect);
       const {width,height,context}=overview;
       self.postMessage({type:"ready",bitmap:!!context && (!focus || !!focus.context),
-        width,height,focusSize:focus?.width||0});
+        width,height,focusWidth:focus?.width||0,focusHeight:focus?.height||0});
       return;
     }
     const model=data.focused?focus:overview;

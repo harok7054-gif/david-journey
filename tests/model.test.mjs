@@ -40,10 +40,10 @@ test("Bundled WASM runs actual warm and cold predictions in both fast shapes and
     assert.equal(ready.type,"ready",ready.message);
     try{
       assert.deepEqual([ready.width,ready.height],[width,height]);
-      assert.equal(ready.focusSize,fallback?0:192);
+      assert.deepEqual([ready.focusWidth,ready.focusHeight],fallback?[0,0]:[128,160]);
       for(const frameId of [1,2,3,4]){
         const focused=!fallback && (frameId===2 || frameId===3);
-        const pixels=new Uint8ClampedArray((focused?192*192:width*height)*4).fill(114).buffer;
+        const pixels=new Uint8ClampedArray((focused?ready.focusWidth*ready.focusHeight:width*height)*4).fill(114).buffer;
         await ctx.onmessage({data:{type:"predict",pixels,frameId,focused}});
         const out=messages.shift();
         assert.equal(out.type,"frame",out.message);
@@ -52,4 +52,40 @@ test("Bundled WASM runs actual warm and cold predictions in both fast shapes and
       }
     }finally{await runInNewContext("Promise.all([overview.session.release(),focus?.session.release()])",ctx);}
   }
+});
+
+test("The focused graph preserves every retained box, score and joint, including both wrists",async()=>{
+  const api=runInNewContext(sizing+"\n;({resizePoseModel})",globals);
+  const sourceCopy=original.slice();
+  const data=Float32Array.from({length:3*128*160},(_,i)=>(i*23%251)/250);
+  const input=new ort.Tensor("float32",data,[1,3,160,128]);
+  async function infer(focused){
+    const graph=api.resizePoseModel(original,128,160,focused);
+    const session=await ort.InferenceSession.create(graph,{executionProviders:["wasm"]});
+    try{
+      const prediction=await session.run({[session.inputNames[0]]:input});
+      const out=prediction[session.outputNames[0]];
+      try{
+        assert.deepEqual(Array.from(out.dims),[1,56,focused?100:420]);
+        return out.data.slice();
+      }finally{out.dispose();}
+    }finally{await session.release();}
+  }
+  const full=await infer(false),focused=await infer(true);
+  for(let row=0;row<56;row++){
+    for(let k=0;k<100;k++){
+      const diff=Math.abs(focused[row*100+k]-full[row*420+320+k]);
+      assert(diff<.0001,"Mismatch at channel "+row+", anchor "+k+": "+diff);
+    }
+  }
+  assert.deepEqual(original,sourceCopy);
+});
+
+test("A changed small-object branch disables the optimisation instead of misaligning joints",()=>{
+  const api=runInNewContext(sizing+"\n;({resizePoseModel})",globals);
+  const changed=Buffer.from(original);
+  const i=changed.lastIndexOf("/model.22/Reshape_3_output_0");
+  assert(i>=0);
+  changed[i+1]=0x58;
+  assert.throws(()=>api.resizePoseModel(changed,128,160,true),/Unknown focus head/);
 });

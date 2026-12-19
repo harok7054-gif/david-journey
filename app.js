@@ -60,7 +60,7 @@ function home(){
   $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
   $("calStats").textContent="";stats=null;
   vision.stop();screen="home";mode="key";winDelay=0;game.begin();base=null;live=null;tracker=null;keyMove=0;missing=false;
-  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3.1";
+  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3.2";
   $("footerLeft").textContent="영적 황제, 다윗";$("footerRight").textContent="세계로교회 크리스마스";$("toast").textContent="";
 }
 function newSession(){
@@ -124,7 +124,7 @@ function resetTracking(){
   tracker=new PlayerLock($("seated").checked);
   base=null;live=null;lastGood=0;missing=false;
   sample=0;
-  stats={frames:0,detected:0,strict:0,accepted:0};
+  stats={frames:0,detected:0,strict:0,accepted:0,recent:[]};
   $("calfill").style.width="0%";
   $("calStats").textContent="";
   $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
@@ -152,15 +152,28 @@ function reportFrame(people,person,ms,latency){
   if(people.length)stats.detected++;
   if(person && valid(person.j,tracker.seated,true))stats.strict++;
   if(person && valid(person.j,tracker.seated))stats.accepted++;
+  // Include room reviews. Only timings are retained and reset on re-selection.
+  const recent=stats.recent;
+  if(screen==="play" && !dialog && Number.isFinite(ms)){
+    recent.push(ms);
+    if(recent.length>120)recent.shift();
+  }
   const pct=n=>Math.round(n/stats.frames*100)+"%";
   const now=performance.now();
   if(stats.updated && now-stats.updated<250)return;
   stats.updated=now;
   const report=stats.frames+"프레임　검출 "+pct(stats.detected)+"　자세 "+pct(stats.accepted);
-  const region=vision.focused?"참가자 "+vision.focusSize+"×"+vision.focusSize:"전체 "+vision.width+"×"+vision.height;
+  const region=vision.focused?"참가자 "+vision.focusWidth+"×"+vision.focusHeight:"전체 "+vision.width+"×"+vision.height;
   const timing=region+"　추론 "+Math.round(ms)+" ms · 캡처부터 결과 "+Math.round(latency)+" ms";
   if(screen==="cal")$("calStats").textContent=report+"　"+timing;
-  $("headinfo").title=report+"　엄격 기준 "+pct(stats.strict)+"　"+timing;
+  let history="";
+  if(recent.length){
+    const n=recent.length,mean=recent.reduce((sum,v)=>sum+v,0)/n;
+    const p95=recent.slice().sort((a,b)=>a-b)[Math.ceil(.95*n)-1];
+    history="\n플레이 중 최근 "+n+"장 · 전체 화면 확인 포함\n평균 "+mean.toFixed(1)+
+      " ms · 95%가 "+(Math.ceil(10*p95)/10).toFixed(1)+" ms 이내 · 30 ms 이내 "+recent.filter(v=>v<=30).length+"/"+n;
+  }
+  $("headinfo").title=report+"　엄격 기준 "+pct(stats.strict)+"　"+timing+history;
 }
 function onPeople(people,ms,latency,capturedAt){
   if(screen==="cal" && vision.focused)return;

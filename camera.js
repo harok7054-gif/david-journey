@@ -3,23 +3,33 @@ import {unpack} from "./pose.js";
 // Draw the whole video at a translated scale. The canvas clips the margins.
 // unpack() inverts this exact transform before tracking, so a step still moves
 // David even though the crop follows the player. COCO coordinates are mirrored.
-export function playerBox(target,aspect,side){
+export function playerBox(target,aspect,width,height=width){
   const {person,base}=target;
   const {j,center}=person;
-  const span=Math.max(.62,Math.min(1,5.7*base.height),Math.min(1.4,4.2*base.width*aspect));
-  const h=Math.round(side/span),w=Math.round(h*aspect);
-  const offset=(size,c)=>size<=side?Math.floor((side-size)/2):
-    Math.max(side-size,Math.min(0,Math.round(side/2-c*size)));
-  const px=offset(w,1-(center.x*.6+(j[5].x+j[6].x)*.2));
-  const py=offset(h,center.y-.25*base.height);
-  // Look wider before a hand or foot exits the crop. A real camera boundary
-  // cannot be fixed by another crop, so do not reject a player at the edge.
+  const span=Math.max(.46,Math.min(1,4.75*base.height),
+    Math.min(1.4,3.8*base.width*aspect*height/width));
+  const h=Math.round(height/span),w=Math.round(h*aspect);
+  // Aim for the previous 192 / 5.7 pixels per torso. A tiny
+  // subject or weak wrist needs the full detector, including small objects.
+  const torso=center.y-(j[5].y+j[6].y)/2;
+  if(!(torso*h>=22 && j[9].c>=.7 && j[10].c>=.7))return null;
+  const offset=(size,c,limit)=>size<=limit?Math.floor((limit-size)/2):
+    Math.max(limit-size,Math.min(0,Math.round(limit/2-c*size)));
+  const px=offset(w,1-(center.x*.6+(j[5].x+j[6].x)*.2),width);
+  let py=offset(h,center.y-.25*base.height,height);
+  // Allow a small upward shift to keep a high hand and both feet inside.
+  // Never clip a visible limb to keep fast mode active.
+  if(h>height){
+    const top=Math.min(j[9].y,j[10].y)*h;
+    const shift=Math.ceil(.10*height-(py+top));
+    if(shift>0)py=Math.min(0,py+Math.min(shift,Math.floor(.06*height)));
+  }
   for(let i=5;i<17;i++){
     const p=j[i];
     if(p.c<.35)continue;
     const x=px+(1-p.x)*w,y=py+p.y*h;
-    if((px<0 && x<side*.09) || (px+w>side && x>side*.91) ||
-       (py<0 && y<side*.08) || (py+h>side && y>side*.92))return null;
+    if((px<0 && x<width*.09) || (px+w>width && x>width*.91) ||
+       (py<0 && y<height*.08) || (py+h>height && y>height*.92))return null;
   }
   return {w,h,px,py};
 }
@@ -58,13 +68,14 @@ export class Vision {
         if(data.type==="error"){this.failed(data.message);return;}
         if(data.type==="ready"){
           this.watch(gen);
-          this.focusSize=data.focusSize||0;
+          this.focusWidth=data.focusWidth||0;
+          this.focusHeight=data.focusHeight||0;
           this.width=data.width||640;
           this.height=data.height||640;
           this.bitmap=!!data.bitmap && typeof createImageBitmap==="function";
           this.status("참가자 한 분만 오른손을 들어 주세요.");
         }else if(data.type==="overview" && data.frameId===this.sequence){
-          this.focusSize=0;this.target=null;
+          this.focusWidth=this.focusHeight=0;this.target=null;
         }else if(data.type==="fallback"){
           this.bitmap=false;
         }else if(data.type==="frame" && data.frameId===this.sequence){
@@ -120,12 +131,15 @@ export class Vision {
     this.frames=frames;
     this.aspect=vid.videoWidth/vid.videoHeight;
     this.captureTime=performance.now();
-    // Refresh the entire room even while tracking one confident player.
-    const canFocus=this.focusSize && this.target && this.focusFrames<11 &&
-      this.captureTime-this.lastOverview<900;
-    const crop=canFocus && playerBox(this.target,this.aspect,this.focusSize);
+    // Prefer reviewing the room with hands down. Never let a sustained
+    // gesture prevent a room check or allow the previous player to persist.
+    const joints=this.target?.person.j;
+    const resting=joints && joints[9].y>joints[5].y+.012 && joints[10].y>joints[6].y+.012;
+    const canFocus=this.focusWidth && this.focusHeight && this.target &&
+      this.focusFrames<(resting?22:26) && this.captureTime-this.lastOverview<900;
+    const crop=canFocus && playerBox(this.target,this.aspect,this.focusWidth,this.focusHeight);
     this.focused=!!crop;
-    const width=crop?this.focusSize:this.width,height=crop?this.focusSize:this.height;
+    const width=crop?this.focusWidth:this.width,height=crop?this.focusHeight:this.height;
     if(crop){
       this.box=crop;this.focusFrames++;
     }else{
@@ -175,6 +189,6 @@ export class Vision {
     this.mediaTime=null;
     this.frames=null;
     this.ctx=this.focusCtx=null;
-    this.focusSize=0;this.focused=false;this.target=null;
+    this.focusWidth=this.focusHeight=0;this.focused=false;this.target=null;
   }
 }

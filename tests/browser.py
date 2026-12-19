@@ -39,7 +39,7 @@ window.Worker = class {
   terminate(){this.stopped=true;}
   postMessage(m) {
     const send = data => setTimeout(()=>{if(!this.stopped)this.onmessage({data});},12);
-    if(m.type==='load')return send({type:'ready',bitmap:true,width:416,height:256,focusSize:192});
+    if(m.type==='load')return send({type:'ready',bitmap:true,width:416,height:256,focusWidth:128,focusHeight:160});
     if(m.focused)window.focusCount=(window.focusCount||0)+1;
     else window.fullCount=(window.fullCount||0)+1;
     m.bitmap?.close();
@@ -230,6 +230,9 @@ def recovery(p):
     pose("down")
     expect(p.locator("#hint")).to_contain_text("노란색")
     p.wait_for_function("window.focusCount >= 1",timeout=2500)
+    p.wait_for_function("document.querySelector('#headinfo').title.includes('참가자 128×160')",timeout=2500)
+    tip = p.locator("#headinfo").get_attribute("title")
+    assert "평균 10.0 ms" in tip and "30 ms 이내" in tip, tip
     pose("left")
     expect(p.locator("#choice0")).to_have_class("choice held", timeout=500)
     expect(p.locator("#hint")).to_contain_text("연습 성공")
