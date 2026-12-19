@@ -2,6 +2,10 @@
 
 세계로교회 대학부 크리스마스 부스 **〈영적 황제, 다윗〉**을 위해 만든 1인용 동작 게임입니다. 웹캠 앞에서 손을 들거나 몸을 움직이면 화면 속 밀빛 다윗이 따라 합니다. 골리앗 앞에서 말씀 퀴즈를 풀고, 사울의 궁정에서 30초를 버틴 뒤, 다윗성에서 여덟 박의 춤을 완성해 보세요.
 
+**[브라우저에서 게임 바로 시작](https://harok7054-gif.github.io/david-journey/)**
+
+Chrome 또는 Edge에서 링크를 열고 **키보드로 체험** 또는 **웹캠으로 시작**을 선택하세요. 웹캠으로 할 때는 브라우저에서 카메라 사용을 허용하세요.
+
 **[Windows용 전체 ZIP 받기](https://github.com/harok7054-gif/david-journey/archive/refs/heads/main.zip)** · [키보드 체험 HTML](portable/david-journey-v2.html) · **[부스 운영 매뉴얼](docs/operator.md)** · [빠른 조작표](게임%20사용%20안내.md)
 
 **A4 한 장 인쇄용 PDF** · [참가자용 안내문 — 게임 화면과 단계별 동작](docs/participant-a4.pdf) · [운영진용 매뉴얼 — 리허설과 문제 대처](docs/operator-a4.pdf)
