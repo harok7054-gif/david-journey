@@ -3,8 +3,8 @@
 <meta http-equiv="Content-Security-Policy" content="media-src 'self' blob: data:; connect-src 'self' blob: data:">
 <title>다윗의 여정 · 세계로교회 대학부</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./style.css"></head>
 <body><main id="board">
-<header><div class="brand"><i class="stripes"></i><span>세계로교회 대학부</span></div><div class="headinfo" id="headinfo">크리스마스 부스 · v3.2</div>
-<nav><button id="admin" hidden>관리자 설정</button><button id="audio" aria-label="소리 켜기" title="소리 전환">소리 꺼짐</button><button id="pause" hidden>일시정지</button><button id="full" title="전체 화면 (F)">⛶ 전체 화면</button></nav></header>
+<header><div class="brand"><i class="stripes"></i><span>세계로교회 대학부</span></div><div class="headinfo" id="headinfo">크리스마스 부스 · v3.3</div>
+<nav><button id="admin" hidden>관리자 설정</button><button id="audio" aria-label="소리 끄기" title="소리 전환">소리 켜짐</button><button id="pause" hidden>일시정지</button><button id="full" title="전체 화면 (F)">⛶ 전체 화면</button></nav></header>
 <section id="home">
 <div class="hero"></div><div class="intro"><div class="series"><i></i> 영적 황제, 다윗</div>
 <h1>다윗의<br><em>여정</em></h1><p>말씀을 고르고, 창을 피하고,<br>다윗과 함께 춤추세요.</p>
@@ -48,8 +48,13 @@
   <article id="manualPage" hidden tabindex="0"></article>
 </section>
 <section id="playarea" hidden><div id="stageview"><canvas id="world" width="1280" height="540" aria-label="밀빛 다윗을 조종하는 게임 무대"></canvas>
-<div class="stageflag"><span id="chaptercount"></span><h2 id="stagetitle"></h2></div><div class="meters"><div id="hp" aria-label="남은 하트"></div><span id="clock"></span></div><div id="toast" role="status"></div></div>
-<div id="dock"><div class="copy"><small id="reference"></small><strong id="prompt"></strong><p id="hint"></p><button type="button" id="skipPractice" class="textbtn" hidden>연습 건너뛰고 첫 문제</button></div><div id="answers"><button type="button" class="choice" id="choice0"><small>왼손</small><b></b></button><button type="button" class="choice" id="choice1"><small>오른손</small><b></b></button></div><div id="beatbar" hidden></div></div></section>
+<div class="stageflag"><span id="chaptercount"></span><h2 id="stagetitle"></h2></div><div class="meters"><div id="hp" aria-label="남은 하트"></div><span id="clock"></span></div><div id="shout" role="status" hidden><small>사울 · AI 합성 음성</small><b></b></div><div id="toast" role="status"></div></div>
+<div id="dock"><div class="copy"><small id="reference"></small><strong id="prompt"></strong><p id="hint"></p><button type="button" id="skipPractice" class="textbtn" hidden>연습 건너뛰기</button></div><div id="answers"><button type="button" class="choice" id="choice0"><svg class="arm" viewBox="0 0 92 96" aria-hidden="true"><g stroke="#201b34" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#ffcf89" d="M22 84 13 47Q5 31 11 27Q15 25 20 35L15 15Q15 8 21 10L26 27 24 7Q25 1 31 5L34 25 35 7Q40 3 42 11L42 27 46 14Q50 10 53 16L50 41Q50 50 43 57L49 78Z"/><path d="M20 35Q24 37 27 45M42 37Q37 38 34 44" fill="none" stroke="#b9673b" stroke-width="3"/><path fill="#ffdc69" d="M16 72 50 64 54 77 19 87Z"/><path fill="#fff3ce" d="M20 86 55 77 60 95 21 99Z"/><path fill="white" d="M60 36 74 18 89 36 80 36 80 58 68 58 68 36Z"/></g></svg><small>왼손 들기</small><b></b></button><button type="button" class="choice" id="choice1"><svg class="arm" viewBox="0 0 92 96" aria-hidden="true"><g stroke="#201b34" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#ffcf89" d="M22 84 13 47Q5 31 11 27Q15 25 20 35L15 15Q15 8 21 10L26 27 24 7Q25 1 31 5L34 25 35 7Q40 3 42 11L42 27 46 14Q50 10 53 16L50 41Q50 50 43 57L49 78Z"/><path d="M20 35Q24 37 27 45M42 37Q37 38 34 44" fill="none" stroke="#b9673b" stroke-width="3"/><path fill="#ffdc69" d="M16 72 50 64 54 77 19 87Z"/><path fill="#fff3ce" d="M20 86 55 77 60 95 21 99Z"/><path fill="white" d="M60 36 74 18 89 36 80 36 80 58 68 58 68 36Z"/></g></svg><small>오른손 들기</small><b></b></button></div><div id="beatbar" hidden></div></div>
+<div id="film" hidden>
+  <canvas id="filmCanvas" width="1280" height="624" aria-label="장면 시작 애니메이션"></canvas>
+  <span id="filmText" role="status"></span>
+  <button id="skipFilm" type="button" title="장면 건너뛰기 (Space)">건너뛰기 ›</button>
+</div></section>
 <div id="overlay" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
 <div id="eyebrow" class="series"></div><h2 id="panelTitle"></h2><p id="panelText"></p>
 <div id="cameraUI" hidden><div class="preview"><video id="video" autoplay muted playsinline></video><canvas id="guide"></canvas><strong id="holdTime">3초</strong></div><div class="calrow"><span id="visionStatus" role="status"></span><label><input id="seated" type="checkbox"> 앉아서 진행</label></div><div class="calmeter"><i id="calfill"></i></div><small id="calStats"></small></div>

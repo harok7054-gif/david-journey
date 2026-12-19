@@ -2,15 +2,19 @@ import {Journey,chapters,clamp,danceCue,phaseAt,waves} from "./engine.js";
 import {Settings} from "./settings.js";
 import {DancePlayer} from "./music.js";
 import {Character,rig,danceRig} from "./character.js";
+import {Drama,Soundtrack,scenes} from "./drama.js";
+import {drawIntro} from "./cinema.js";
 import {Scene} from "./scene.js";
 import {actions,baseline,rightRaised,PoseMotion,valid} from "./pose.js";
 import {Vision} from "./camera.js";
 import {PlayerLock} from "./tracking.js";
 
 const $=id=>document.getElementById(id);
+const drama=new Drama(),score=new Soundtrack();
+const filmContext=$("filmCanvas").getContext("2d");
 const keys=new Set(),game=new Journey(),neutral={hand:-1,move:0,dance:0};
 let mode="key",screen="home",dialog="",scene,prev=performance.now(),rendered="",keyMove=0,tracker=null,live=null,base=null;
-let lastGood=0,stats=null,sample=0,missing=false,sound=false,audio=null,toastUntil=0,winDelay=0;
+let lastGood=0,stats=null,sample=0,missing=false,sound=true,audio=null,toastUntil=0,winDelay=0;
 const vision=new Vision($("video"),onPeople,visionStatus);
 const settings=new Settings(home);
 let sessionTracks=[],trackInfo="",cameraError="";
@@ -22,12 +26,18 @@ function tone(f,d=.12,delay=0){
   o.type="sine";o.frequency.value=f;v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.085,t+.013);
   v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(audio.destination);o.start(t);o.stop(t+d);
 }
+function unlock(){
+  if(!sound)return;
+  try{
+    audio??=new AudioContext();
+    audio.resume().catch(()=>{});
+    score.load(audio);
+  }catch{audio=null;}
+}
 function toggleAudio(){
   sound=!sound;
-  if(sound){
-    try{audio??=new AudioContext();audio.resume().catch(()=>{});tone(524);}
-    catch{audio=null;}
-  }else audio?.suspend().catch(()=>{});
+  if(sound){unlock();tone(524);}
+  else{score.pause();audio?.suspend().catch(()=>{});}
   syncMusic();
   $("audio").textContent=sound?"소리 켜짐":"소리 꺼짐";$("audio").setAttribute("aria-label",sound?"소리 끄기":"소리 켜기");
 }
@@ -48,22 +58,25 @@ function panel(kind,tag,title,body,buttons,camera=false){
   dialog=kind;keys.clear();$("overlay").hidden=false;$("cameraUI").hidden=!camera;
   $("pause").hidden=true;
   $("home").inert=true;$("playarea").inert=true;
-  music.pause();
+  music.pause();score.pause();
   $("eyebrow").textContent=tag;$("panelTitle").textContent=title;$("panelText").textContent=body;
   const row=$("panelbtns");row.replaceChildren();
   buttons.forEach(([name,click,style="secondary"])=>{const b=document.createElement("button");b.textContent=name;b.className=style;b.addEventListener("click",click);row.append(b);});
   row.firstElementChild?.focus({preventScroll:true});
 }
 function home(){
+  resetDrama();
   music.stop();sessionTracks=[];trackInfo="";cameraError="";
   $("admin").hidden=false;$("headinfo").title="";$("seated").checked=false;
   $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
   $("calStats").textContent="";stats=null;
   vision.stop();screen="home";mode="key";winDelay=0;game.begin();base=null;live=null;tracker=null;keyMove=0;missing=false;
-  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3.2";
+  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3.3";
   $("footerLeft").textContent="영적 황제, 다윗";$("footerRight").textContent="세계로교회 크리스마스";$("toast").textContent="";
 }
 function newSession(){
+  resetDrama();
+  unlock();
   game.begin(settings.quiz);
   sessionTracks=settings.store.tracks.slice();
   winDelay=0;keyMove=0;cameraError="";
@@ -265,6 +278,7 @@ function updateHud(){
   $("chaptercount").textContent="다윗의 여정　/　"+String(st+1).padStart(2,"0")+" · 03";$("stagetitle").textContent=chapters[st];
   $("hp").innerHTML="♥".repeat(game.life)+'<span class="empty">'+"♡".repeat(3-game.life)+"</span>";$("hp").setAttribute("aria-label","하트 "+game.life+"개");
   $("clock").textContent=game.practice?"연습":st===0?(game.index+1)+" / 5":st===1?Math.max(0,Math.ceil(30-game.elapsed))+"초":game.beats+" / 8박";
+  $("playarea").classList.toggle("quiz",st===0);
   $("answers").hidden=st!==0;$("beatbar").hidden=st!==2;
   const skip=$("skipPractice");
   if(skip)skip.hidden=!game.practice;
@@ -273,19 +287,25 @@ function updateHud(){
     const select=cam?"한쪽 손만 어깨 위로 0.6초 드세요.":"← 또는 → 방향키를 0.6초 누르세요.";
     if(game.practice){
       $("reference").textContent="선택 연습　·　시간과 하트가 줄지 않아요";
-      $("prompt").textContent=select;
+      $("prompt").textContent=cam?"한쪽 손을 들어요!":"방향키를 눌러요!";
+      $("prompt").className="";
       $("hint").textContent=game.practice==="release"?"연습 성공! "+lower:
-        game.release?lower:"어느 쪽이든 노란색이 가득 차면 성공이에요.";
+        game.release?lower:select+" 노란색이 가득 차면 성공!";
     }else{
       $("reference").textContent=q.reference+"　·　"+q.who+"　|　"+(fb?"정답 풀이":"말씀 퀴즈");
-      $("prompt").textContent="“"+(fb?q.line.replace("□",()=>q.answers[q.correct]):q.line)+"”";
+      const prompt=$("prompt"),parts=q.line.split("□");
+      const gap=document.createElement("mark");
+      gap.textContent=fb?q.answers[q.correct]:"□";
+      prompt.replaceChildren("“"+parts[0],gap,parts[1]+"”");
+      const size=prompt.textContent.length;
+      prompt.className=size>27?"wide":size>15?"medium":"";
       $("hint").textContent=fb?(fb.ok?"정답이에요.":(fb.side===-1?"시간 초과":"오답")+" · 하트 −1　정답은 "+q.answers[q.correct]+"입니다."):
         game.release?lower+"　시간 정지":select+"　"+Math.max(0,Math.ceil(12-game.questionTime))+"초";
     }
     for(let n=0;n<2;n++){
       const box=$("choice"+n);
       const value=game.practice?(n?"오른쪽":"왼쪽"):q.answers[n];
-      box.querySelector("small").textContent=cam?(n?"오른손":"왼손"):(n?"→":"←");
+      box.querySelector("small").textContent=cam?(n?"오른손 들기":"왼손 들기"):(n?"오른손 →":"← 왼손");
       box.querySelector("b").textContent=value;
       box.querySelector("b").classList.toggle("long",value.length>4);
       box.disabled=!!game.practice || !!fb;
@@ -306,7 +326,39 @@ function updateHud(){
     [...meter.children].forEach((e,i)=>e.classList.toggle("on",i<game.beats));
   }
 }
+function resetDrama(){
+  score.pause();drama.reset();
+  $("film").hidden=true;$("dock").inert=false;
+  $("filmText").textContent="";$("shout").hidden=true;
+}
+function paintFilm(){
+  drawIntro(filmContext,scene.back,drama.stage,drama.time);
+  const text=drama.line?scenes[drama.stage].name+"  "+drama.line:"";
+  if($("filmText").textContent!==text)$("filmText").textContent=text;
+}
+function openFilm(){
+  resetDrama();drama.reset(game.stage);
+  keys.clear();game.resetInput();
+  $("toast").textContent="";$("film").hidden=false;$("dock").inert=true;
+  paintFilm();
+}
+function finishFilm(){
+  if(screen!=="play" || dialog || $("film").hidden)return;
+  if(drama.intro){drama.skip();score.pause();}
+  keys.clear();game.resetInput();
+  $("film").hidden=true;$("dock").inert=false;$("filmText").textContent="";
+  prev=performance.now();
+  rendered="";updateHud();
+}
+function showShout(){
+  const bubble=$("shout"),shout=drama.shout;
+  bubble.hidden=!shout || game.status!=="play";
+  if(!bubble.hidden && bubble.lastElementChild.textContent!==shout.text){
+    bubble.lastElementChild.textContent=shout.text;
+  }
+}
 function startStage(retry=false){
+  resetDrama();
   if(retry)game.retry();
   else game.enter(game.stage+1);
   if(game.stage===2){
@@ -314,6 +366,7 @@ function startStage(retry=false){
     music.start(sessionTracks);
   }
   keyMove=0;winDelay=0;play();
+  if(game.stage===1)openFilm();
   if(!trackingPause()){syncMusic();tone(522);}
 }
 function stepStatus(now){
@@ -339,9 +392,20 @@ function keysInput(dt){
   return {hand:l&&r?2:l?0:r?1:-1,move:keyMove,dance:dir,left:game.stage===0?l:keys.has("KeyA"),right:game.stage===0?r:keys.has("KeyD"),sway:game.stage===2?dir:0};
 }
 function step(now){
-  const dt=Math.min(.075,Math.max(0,(now-prev)/1000));prev=now;
+  const delta=Math.max(0,(now-prev)/1000),dt=Math.min(.075,delta);prev=now;
   if(screen==="play" && scene){
-    const lost=trackingPause();
+    const lost=trackingPause(),running=!dialog && !lost && !document.hidden;
+    if(drama.intro){
+      if(running){
+        drama.step(delta);
+        if(drama.intro)paintFilm();
+        else finishFilm();
+      }
+      score.sync(drama,sound && running);
+      if(!lost && now>toastUntil)$("toast").textContent="";
+      requestAnimationFrame(step);
+      return;
+    }
     const pose=live?.at(now);
     const input=mode==="key"?keysInput(dialog?0:dt):pose&&base
       ? actions(game.stage===1?pose:live.target,base,game.seated,live.raw):neutral;
@@ -353,10 +417,16 @@ function step(now){
     const j=game.stage===2 && mode==="key" && input.dance
       ? danceRig(danceCue(game.beats).move,input.dance,1,372)
       : rig(game.stage,input.move,pose,vision.aspect||1,game.seated,input,game.score);
-    if(!dialog && !lost && !document.hidden)game.tick(dt,input,j);
+    const practicing=game.practice;
+    if(running){
+      drama.step(dt);
+      game.tick(dt,input,j);
+      if(practicing && !game.practice)openFilm();
+    }
     if(game.stage===2)syncMusic();
     scene.draw(game,j,now/1000);
     for(const event of game.events.splice(0)){
+      if(event==="throw")drama.thrown();
       if(event==="warning")tone(196,.095);
       if(event==="practice")tone(660,.18);
       if(event==="rhythm" && !music.playing){
@@ -370,19 +440,22 @@ function step(now){
       if(event==="win"){tone(659,.28,.12);tone(784,.4,.32);}
     }
     if(!lost && now>toastUntil)$("toast").textContent="";
+    showShout();
+    score.sync(drama,sound && running && game.status==="play");
     if(!dialog){updateHud();stepStatus(now);}
   }
   requestAnimationFrame(step);
 }
 async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await $("board").requestFullscreen();}catch{note("브라우저에서 F11을 눌러 전체 화면으로 전환하세요.");}}
 $("full").onclick=fullscreen;$("audio").onclick=toggleAudio;$("pause").onclick=pause;
+$("skipFilm").onclick=finishFilm;
 $("skipPractice")?.addEventListener("click",()=>{
   if(screen!=="play" || dialog || !game.practice)return;
-  game.skipPractice();updateHud();
+  game.skipPractice();openFilm();updateHud();
 });
 for(const side of [0,1]){
   $("choice"+side).onclick=()=>{
-    if(screen==="play" && !dialog && game.stage===0 && game.status==="play" && !game.practice && !game.feedback){
+    if(screen==="play" && !dialog && !drama.intro && game.stage===0 && game.status==="play" && !game.practice && !game.feedback){
       game.answer(side);updateHud();
     }
   };
@@ -402,11 +475,17 @@ document.addEventListener("keydown",e=>{
   if((e.code==="KeyP"||e.code==="Escape")&&!e.repeat){
     if(dialog==="pause"){closePanel();prev=performance.now();}else pause();return;
   }
+  if(screen==="play" && drama.intro && !dialog){
+    if(e.code==="Space" && document.activeElement?.tagName!=="BUTTON"){
+      e.preventDefault();if(!e.repeat)finishFilm();
+    }
+    return;
+  }
   if(["ArrowLeft","ArrowRight","KeyA","KeyD"].includes(e.code) && screen==="play" && !dialog){e.preventDefault();if(!e.repeat)keys.add(e.code);}
 });
 document.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>keys.clear());
 document.addEventListener("visibilitychange",()=>{keys.clear();if(document.hidden){settings.stopPreview();if(screen==="cal" && !cameraError)resetTracking();pause();}});
-window.addEventListener("pagehide",()=>{vision.stop();music.stop();settings.stopPreview();});
+window.addEventListener("pagehide",()=>{vision.stop();score.pause();music.stop();settings.stopPreview();});
 document.addEventListener("fullscreenchange",()=>{$("full").textContent=document.fullscreenElement?"⛶ 창으로":"⛶ 전체 화면";});
 async function init(){
   const [bg,form]=await Promise.all([loadImage("./assets/chapters.png"),loadImage("./assets/david.png"),settings.load()]);

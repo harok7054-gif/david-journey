@@ -93,3 +93,42 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 
 #skipPractice{color:#263650;font-size:1.04cqw;margin-top:.25cqw;padding:.18cqw .05cqw}
 .choice:disabled{opacity:1}
+
+/* The intro covers the stage and its controls, leaving sound and pause available. */
+#playarea{position:relative}
+#film{position:absolute;inset:0;background:#100d1a;z-index:1}
+#filmCanvas{display:block;width:100%;height:100%}
+#filmText{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+#skipFilm{position:absolute;right:2.5%;top:5.5%;font-size:1.18cqw;padding:.43cqw .95cqw;font-weight:700;background:#141327df;color:#fff4d7;border:1px solid #ffe1a899;border-radius:.4cqw}
+#playarea:has(#film:not([hidden])) #toast{z-index:2}
+#shout{position:absolute;right:54%;top:3.7%;background:#fffae5;color:#311532;transform:rotate(-3deg);text-align:center;padding:.35cqw 1.6cqw .5cqw;border:.24cqw solid #24152b;border-radius:1.6cqw;box-shadow:0 .34cqw 0 #24152b;pointer-events:none}
+#shout:after,#shout:before{content:"";position:absolute;left:99%;top:49%;clip-path:polygon(0 0,100% 80%,0 100%);height:2cqw;width:2.4cqw;background:#24152b}
+#shout:after{background:#fffae5;left:97%;top:51%;width:2.1cqw;height:1.7cqw}
+#shout small{display:block;font-size:.94cqw;color:#865252;font-weight:700}
+#shout b{font-size:2.16cqw;line-height:1.23;white-space:nowrap;letter-spacing:-.05em}
+#shout:not([hidden]){animation:challenge .16s ease-out;transform-origin:right center}
+@keyframes challenge{0%{transform:scale(.45) rotate(4deg)}75%{transform:scale(1.06) rotate(-4deg)}}
+.quiz .copy{position:absolute;left:49%;top:37%;transform:translate(-50%,-50%);width:44cqw;text-align:center;padding:1.45cqw 1.35cqw 1.3cqw;border:.25cqw solid #75401f;outline:.18cqw solid #ffdf93;outline-offset:-.55cqw;border-radius:1.2cqw;background:linear-gradient(150deg,#fffef4,#ffefc9);box-shadow:0 .45cqw 0 #794126,0 .9cqw 2cqw #4a1c3066;color:#18243d}
+.quiz .copy small{font-size:1.22cqw;display:block;color:#714222;overflow-wrap:anywhere}
+.quiz .copy strong{font-size:3.65cqw;line-height:1.25;letter-spacing:-.06em;margin:1.1cqw 0;word-break:keep-all;text-wrap:balance}
+.quiz .copy strong.medium{font-size:3.05cqw}
+.quiz .copy strong.wide{font-size:2.52cqw}
+.quiz .copy mark{color:#75330f;background:#ffda73;padding:0 .12em;border-radius:.12em}
+.quiz .copy p{font-size:1.45cqw;color:#653b26;font-weight:700;line-height:1.4;text-wrap:balance;word-break:keep-all}
+.quiz #skipPractice{margin-top:.52cqw;border-color:#895125}
+.quiz #dock{padding:.89cqw 2.7cqw 1.3cqw;background:#17243d;border-top:.28cqw solid #e7b55a}
+.quiz #answers{width:100%;height:100%;gap:1.55cqw}
+.quiz .choice{--stripe:#144d88;--pale:#e7f7ff;width:50%;height:100%;border-radius:1cqw;border:.23cqw solid #f1e7cd;background:linear-gradient(0deg,#ffe484 var(--fill,0%),var(--pale) var(--fill,0%));box-shadow:0 .38cqw 0 #090f24;display:grid;grid-template-columns:48% 1fr;gap:0;padding:0;isolation:isolate}
+.quiz #choice1{--pale:#fff0db;--stripe:#a5381c}
+.quiz .choice:before{content:"";position:absolute;inset:0 52% 0 0;background:var(--stripe);z-index:-1}
+.quiz .choice small{color:white;font-size:2.48cqw;font-weight:900;letter-spacing:-.06em;white-space:nowrap;padding-left:6.35cqw}
+.quiz .choice b{font-size:3.33cqw;font-weight:900;letter-spacing:-.045em;white-space:nowrap}
+.quiz .choice b.long{font-size:2.68cqw}
+.quiz .choice .arm{position:absolute;left:1.1cqw;width:6.1cqw;bottom:.65cqw}
+.quiz #choice1 .arm{transform:scaleX(-1)}
+.quiz .choice.held{border-color:#ffda4b;box-shadow:0 0 0 .23cqw #ef9826,0 0 1.2cqw #f9b7448c;transform:translateY(-.14cqw)}
+.quiz .choice.right{background:#bcf6ca;border-color:#5cde92}
+.quiz .choice.right b{color:#115339}
+.quiz .choice.wrong{background:#ffc5b7;border-color:#ff7a66}
+.quiz .choice.wrong b{color:#9a291e;text-decoration:line-through}
+@media(prefers-reduced-motion:reduce){#shout:not([hidden]){animation:none}}

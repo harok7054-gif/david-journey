@@ -212,10 +212,12 @@ export class Journey {
       this.events.push("warning");
     }
     const body=shapes(j);
+    let thrown=false;
     for(const spear of this.spears){
       const prev=spearAt(spear);
       spear.age+=dt;
       const seg=spearAt(spear);
+      if(!prev && seg && !thrown){thrown=true;this.events.push("throw");}
       if(!seg?.falling || spear.hit || this.invul>0)continue;
       const hit=body.some(([a,b,r])=>touch(seg.tail,seg.tip,a,b,r+3) ||
         (prev?.falling && touch(prev.tip,seg.tip,a,b,r+3)));

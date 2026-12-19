@@ -16,6 +16,22 @@ FAST_CLOCK = """
 // Only step the game's render callback. Keep actual browser audio, storage and input events.
 const nativeRAF = window.requestAnimationFrame.bind(window);
 let draw, now = 0;
+const realNow = performance.now.bind(performance);
+performance.now = () => Math.max(realNow(),now);
+// Decoding runs on real time. Wait for it before advancing 14s in one JS turn.
+const decode = AudioContext.prototype.decodeAudioData;
+window.decoded = [];
+AudioContext.prototype.decodeAudioData = async function(...args){
+  const buffer=await decode.apply(this,args);
+  decoded.push(Math.round(buffer.duration));
+  return buffer;
+};
+const playSource = AudioBufferSourceNode.prototype.start;
+window.played = [];
+AudioBufferSourceNode.prototype.start = function(...args){
+  played.push({duration:Math.round(this.buffer.duration),offset:args[1],loop:this.loop});
+  return playSource.apply(this,args);
+};
 window.requestAnimationFrame = f => f.name === "step" ? (draw=f, 1) : nativeRAF(f);
 window.advance = seconds => {
   now = Math.max(performance.now(),now);
@@ -155,10 +171,25 @@ def keyboard_game(p):
     shot(p,"home")
     p.click("#keyboard")
     advance(.3)
+    expect(p.locator("#audio")).to_have_text("소리 켜짐")
+    p.wait_for_function("[18,24,30].every(seconds => decoded.includes(seconds))", timeout=10000)
     hold("ArrowRight",14)
     expect(p.locator("#clock")).to_have_text("연습")
     expect(p.locator("#hp")).to_have_attribute("aria-label","하트 3개")
     advance(.3)
+    expect(p.locator("#film")).to_be_visible()
+    advance(1.25)
+    expect(p.locator("#filmText")).to_contain_text("골리앗")
+    assert p.evaluate("played.some(x=>x.duration===24 && x.loop) && played.some(x=>x.duration===18 && !x.loop)"),p.evaluate("played")
+    p.keyboard.press("p")
+    advance(6)
+    expect(p.locator("#filmText")).to_contain_text("골리앗")
+    p.keyboard.press("p")
+    advance(3.2)
+    expect(p.locator("#film")).to_be_visible()
+    advance(.85)
+    expect(p.locator("#film")).to_be_hidden()
+    expect(p.locator("#hint")).to_contain_text("12초")
     expect(p.locator("#reference")).to_contain_text("테스트 123")
     expect(p.locator("#choice1 b")).to_have_text("오른쪽보기")
     for key in ["Right","Right","Left","Right","Left"]:
@@ -168,8 +199,28 @@ def keyboard_game(p):
     advance(6)
     expect(p.locator("#panelTitle")).to_have_text("사울의 창 피하기")
     action("준비 완료")
-    advance(24)
+    advance(1.25)
+    expect(p.locator("#filmText")).to_contain_text("사울")
+    expect(p.locator("#clock")).to_have_text("30초")
+    assert p.evaluate("played.some(x=>x.duration===30 && x.loop) && played.some(x=>x.duration===18 && x.offset>=5)")
+    advance(3.9)
+    expect(p.locator("#film")).to_be_hidden()
+    advance(1.6)
+    expect(p.locator("#shout")).to_be_hidden()
+    advance(.55)
+    expect(p.locator("#shout")).to_be_visible()
+    words=["내 창을 받아라","네이놈 다윗","감히 또 피해?","죽어라 다윗!"]
+    line=p.locator("#shout").evaluate("e=>e.lastElementChild.textContent")
+    assert p.evaluate("played.filter(x=>x.duration===18).at(-1).offset")==10+2*words.index(line)
+    p.click("#audio")
+    advance(.2)
+    expect(p.locator("#shout")).to_be_visible()
+    p.click("#audio")
+    advance(22)
     action("이 장면 다시")
+    expect(p.locator("#film")).to_be_visible()
+    p.click("#skipFilm")
+    expect(p.locator("#shout")).to_be_hidden()
     expect(p.locator("#clock")).to_have_text("30초")
     expect(p.locator("#hp")).to_have_attribute("aria-label","하트 3개")
     time = 0
@@ -179,7 +230,6 @@ def keyboard_game(p):
         time=start+.45
     advance(30.2-time)
     expect(p.locator("#panelTitle")).to_have_text("언약궤 축제의 춤")
-    p.click("#audio")
     action("준비 완료")
     advance(.1)
     p.wait_for_function("song && !song.paused && song.currentTime > 0")
@@ -238,6 +288,12 @@ def recovery(p):
     expect(p.locator("#hint")).to_contain_text("연습 성공")
     pose("down")
     expect(p.locator("#clock")).to_have_text("1 / 5")
+    expect(p.locator("#film")).to_be_visible()
+    p.click("#skipFilm")
+    expect(p.locator("#choice0 small")).to_have_text("왼손 들기")
+    expect(p.locator("#choice1 small")).to_have_text("오른손 들기")
+    p.wait_for_timeout(300)
+    shot(p,"quiz")
     # One real incorrect answer to make accidental reset on recovery observable.
     pose("right")
     expect(p.locator("#hp")).to_have_attribute("aria-label","하트 2개")
@@ -273,6 +329,7 @@ def recovery(p):
     p.locator("#panelbtns").get_by_text("키보드로 체험").click()
     expect(p.locator("#clock")).to_have_text("연습")
     p.locator("#skipPractice").click()
+    p.locator("#skipFilm").click()
     expect(p.locator("#clock")).to_have_text("1 / 5")
     p.locator("#choice0").click()
     expect(p.locator("#hint")).to_contain_text("정답이에요")
@@ -325,6 +382,37 @@ def export_portable(browser):
         print("PASS portable without model",flush=True)
 
 
+def unavailable_audio(p):
+    # Use the real animation clock and maximum-length fields on a small screen.
+    p.set_viewport_size({"width":960,"height":540})
+    p.click("#admin")
+    row=p.locator("fieldset").first
+    row.locator("[name=line]").fill("가"*18+"□"+"나"*17)
+    row.locator("[name=who]").fill("다"*10)
+    row.locator("[name=reference]").fill("라"*22)
+    row.locator("[name=left]").fill("왼쪽선택보기")
+    row.locator("[name=right]").fill("오른선택보기")
+    p.click("#quizForm .primary")
+    expect(p.locator("#quizStatus")).to_contain_text("저장 완료")
+    p.click("#backHome")
+    p.click("#keyboard")
+    p.click("#skipPractice")
+    start=p.evaluate("performance.now()")
+    expect(p.locator("#filmText")).to_contain_text("골리앗")
+    expect(p.locator("#film")).to_be_hidden(timeout=8500)
+    elapsed=p.evaluate("performance.now()")-start
+    assert 4600 < elapsed < 9000,elapsed
+    expect(p.locator("#hint")).to_contain_text("12초")
+    for selector in ["#prompt","#reference","#choice0","#choice1"]:
+        assert p.locator(selector).evaluate("e=>e.scrollWidth<=e.clientWidth+1"),selector
+    p.click("#choice0")
+    expect(p.locator("#hint")).to_have_text("정답이에요.")
+    assert p.evaluate("""() => {
+      const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+      return rect('.copy').top>=rect('#playarea').top && rect('.copy').bottom<rect('#dock').top;
+    }""")
+
+
 def no_storage(p):
     p.click("#admin")
     p.click("#quizForm .primary")
@@ -345,6 +433,7 @@ if __name__=="__main__":
                 (workflow,FAST_CLOCK),
                 (check_model,""),
                 (recovery,POSE_WORKER),
+                (unavailable_audio,"window.AudioContext = undefined;"),
                 (no_storage,"for(const key of ['localStorage','indexedDB'])Object.defineProperty(window,key,{get(){throw Error('blocked')}});"),
             ]:
                 page, errors = open_page(browser,url,script)

@@ -32,7 +32,17 @@ function spearPaint(c,s){
     c.restore();mark(c,s.x,159,"!","#fff0aa","#873d28",30);
   }
   if(seg){
-    const {tip,tail}=seg;line(c,tail,tip,"#352636",8);line(c,tail,tip,"#f5c16f",4);
+    const {tip,tail}=seg;
+    const launch=1-clamp((s.age-spearTiming(s).warning)/.24,0,1);
+    if(launch>0){
+      c.save();c.globalAlpha=launch;
+      for(let i=0;i<9;i++){
+        const a=i*2.4,d=10+(1-launch)*44;
+        line(c,point(640+Math.cos(a)*d,99+Math.sin(a)*d),point(640+Math.cos(a)*(d+20),99+Math.sin(a)*(d+20)),"#ffe897",3);
+      }
+      c.restore();
+    }
+    line(c,tail,tip,"#352636",8);line(c,tail,tip,"#f5c16f",4);
     const a=Math.atan2(tip.y-tail.y,tip.x-tail.x);c.translate(tip.x,tip.y);c.rotate(a);c.beginPath();c.moveTo(2,0);c.lineTo(-14,-6);c.lineTo(-11,0);c.lineTo(-14,6);c.closePath();c.fillStyle="#f5f2db";c.strokeStyle="#342940";c.lineWidth=2;c.fill();c.stroke();
   }c.restore();
 }
