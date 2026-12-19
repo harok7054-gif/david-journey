@@ -1,5 +1,29 @@
 import {unpack} from "./pose.js";
 
+// Draw the whole video at a translated scale. The canvas clips the margins.
+// unpack() inverts this exact transform before tracking, so a step still moves
+// David even though the crop follows the player. COCO coordinates are mirrored.
+export function playerBox(target,aspect,side){
+  const {person,base}=target;
+  const {j,center}=person;
+  const span=Math.max(.62,Math.min(1,5.7*base.height),Math.min(1.4,4.2*base.width*aspect));
+  const h=Math.round(side/span),w=Math.round(h*aspect);
+  const offset=(size,c)=>size<=side?Math.floor((side-size)/2):
+    Math.max(side-size,Math.min(0,Math.round(side/2-c*size)));
+  const px=offset(w,1-(center.x*.6+(j[5].x+j[6].x)*.2));
+  const py=offset(h,center.y-.25*base.height);
+  // Look wider before a hand or foot exits the crop. A real camera boundary
+  // cannot be fixed by another crop, so do not reject a player at the edge.
+  for(let i=5;i<17;i++){
+    const p=j[i];
+    if(p.c<.35)continue;
+    const x=px+(1-p.x)*w,y=py+p.y*h;
+    if((px<0 && x<side*.09) || (px+w>side && x>side*.91) ||
+       (py<0 && y<side*.08) || (py+h>side && y>side*.92))return null;
+  }
+  return {w,h,px,py};
+}
+
 export class Vision {
   constructor(video,onResult,onStatus){
     this.video=video;
@@ -34,16 +58,19 @@ export class Vision {
         if(data.type==="error"){this.failed(data.message);return;}
         if(data.type==="ready"){
           this.watch(gen);
+          this.focusSize=data.focusSize||0;
           this.width=data.width||640;
           this.height=data.height||640;
           this.bitmap=!!data.bitmap && typeof createImageBitmap==="function";
           this.status("참가자 한 분만 오른손을 들어 주세요.");
+        }else if(data.type==="overview" && data.frameId===this.sequence){
+          this.focusSize=0;this.target=null;
         }else if(data.type==="fallback"){
           this.bitmap=false;
         }else if(data.type==="frame" && data.frameId===this.sequence){
           this.watch(gen);
           const people=data.people.map(x=>unpack(x,this.box));
-          this.result(people,data.ms,performance.now()-this.captureTime,this.captureTime);
+          this.target=this.result(people,data.ms,performance.now()-this.captureTime,this.captureTime);
         }else return;
         // Consume the latest frame immediately. Never queue work behind a running inference.
         this.capture(gen);
@@ -91,14 +118,23 @@ export class Vision {
     }
     this.mediaTime=vid.currentTime;
     this.frames=frames;
-    const {width,height}=this;
-    const scale=Math.min(width/vid.videoWidth,height/vid.videoHeight);
-    const w=Math.round(vid.videoWidth*scale),h=Math.round(vid.videoHeight*scale);
-    const px=Math.floor((width-w)/2),py=Math.floor((height-h)/2);
-    this.box={w,h,px,py};
     this.aspect=vid.videoWidth/vid.videoHeight;
     this.captureTime=performance.now();
-    const message={type:"predict",box:this.box,frameId:++this.sequence};
+    // Refresh the entire room even while tracking one confident player.
+    const canFocus=this.focusSize && this.target && this.focusFrames<11 &&
+      this.captureTime-this.lastOverview<900;
+    const crop=canFocus && playerBox(this.target,this.aspect,this.focusSize);
+    this.focused=!!crop;
+    const width=crop?this.focusSize:this.width,height=crop?this.focusSize:this.height;
+    if(crop){
+      this.box=crop;this.focusFrames++;
+    }else{
+      const scale=Math.min(width/vid.videoWidth,height/vid.videoHeight);
+      const w=Math.round(vid.videoWidth*scale),h=Math.round(vid.videoHeight*scale);
+      this.box={w,h,px:Math.floor((width-w)/2),py:Math.floor((height-h)/2)};
+      this.lastOverview=this.captureTime;this.focusFrames=0;
+    }
+    const message={type:"predict",box:this.box,frameId:++this.sequence,focused:this.focused};
     if(this.bitmap){
       let bitmap;
       try{
@@ -113,15 +149,17 @@ export class Vision {
       }
     }
     try{
-      if(!this.ctx){
+      const key=this.focused?"focusCtx":"ctx";
+      if(!this[key]){
         const surface=document.createElement("canvas");
         surface.width=width;surface.height=height;
-        this.ctx=surface.getContext("2d",{willReadFrequently:true});
+        this[key]=surface.getContext("2d",{willReadFrequently:true});
       }
-      this.ctx.fillStyle="#727272";
-      this.ctx.fillRect(0,0,width,height);
-      this.ctx.drawImage(vid,px,py,w,h);
-      const pixels=this.ctx.getImageData(0,0,width,height).data.buffer;
+      const ctx=this[key],{px,py,w,h}=this.box;
+      ctx.fillStyle="#727272";
+      ctx.fillRect(0,0,width,height);
+      ctx.drawImage(vid,px,py,w,h);
+      const pixels=ctx.getImageData(0,0,width,height).data.buffer;
       this.worker.postMessage({...message,pixels},[pixels]);
     }catch{this.failed("카메라 화면을 읽을 수 없습니다. 다시 연결하세요.");}
   }
@@ -136,6 +174,7 @@ export class Vision {
     this.video.srcObject=null;
     this.mediaTime=null;
     this.frames=null;
-    this.ctx=null;
+    this.ctx=this.focusCtx=null;
+    this.focusSize=0;this.focused=false;this.target=null;
   }
 }

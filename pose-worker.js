@@ -3,23 +3,29 @@ importScripts("pose-size.js");
 importScripts("vendor/ort.wasm.min.js");
 ort.env.wasm.numThreads=self.crossOriginIsolated ? Math.min(4,self.navigator.hardwareConcurrency||1) : 1;
 ort.env.wasm.wasmPaths=new URL("./vendor/",self.location.href).href;
-let session,inputName,outputName,input;
-let width,height,context;
-async function openModel(bytes,aspect){
-  const options={executionProviders:["wasm"],graphOptimizationLevel:"all"};
-  [width,height]=inputSize(aspect,ort.env.wasm.numThreads);
-  try{
-    const fast=resizePoseModel(bytes,width,height);
-    session=await ort.InferenceSession.create(fast,options);
-  }catch{
-    // Preserve camera support if this export or runtime cannot use the fast shape.
-    width=height=640;
-    session=await ort.InferenceSession.create(bytes,options);
-  }
-  inputName=session.inputNames[0];outputName=session.outputNames[0];
-  input=new ort.Tensor("float32",new Float32Array(3*width*height),[1,3,height,width]);
+let overview,focus;
+async function prepare(bytes,width,height){
+  const session=await ort.InferenceSession.create(bytes,{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+  const input=new ort.Tensor("float32",new Float32Array(3*width*height),[1,3,height,width]);
+  let context;
+  try{context=new OffscreenCanvas(width,height).getContext("2d",{willReadFrequently:true});}
+  catch{context=null;}
+  return {session,input,width,height,context};
 }
-function readPixels(data){
+async function openModel(bytes,aspect){
+  const [width,height]=inputSize(aspect);
+  try{
+    overview=await prepare(resizePoseModel(bytes,width,height),width,height);
+  }catch{
+    overview=await prepare(bytes,640,640);
+    return;
+  }
+  // Keep both shapes ready, but run exactly one inference per captured frame.
+  // The smaller session is optional on machines with limited memory.
+  try{focus=await prepare(resizePoseModel(bytes,192,192),192,192);}
+  catch{focus=null;}
+}
+function readPixels(data,{width,height,context}){
   if(!data.bitmap)return new Uint8ClampedArray(data.pixels);
   const {px,py,w,h}=data.box;
   try{
@@ -31,7 +37,7 @@ function readPixels(data){
 }
 
 // Five small torso patches, represented by mean RGB. No face pixels or frames retained.
-function shirtColors(j,rgba){
+function shirtColors(j,rgba,width,height){
   if([5,6,11,12].some(i=>j[i][2]<.5))return null;
   const colors=[];
   const radius=Math.max(1,Math.min(7,Math.round(Math.abs(j[5][0]-j[6][0])*.065)));
@@ -57,7 +63,7 @@ function overlap(a,b){
   const y=Math.max(0,Math.min(a.y+a.h/2,b.y+b.h/2)-Math.max(a.y-a.h/2,b.y-b.h/2));
   return x*y/(a.w*a.h+b.w*b.h-x*y||1);
 }
-function decode(t,rgba){
+function decode(t,rgba,width,height){
   const [,n,count]=t.dims;
   if(n!==56 || !count)throw Error("예상과 다른 포즈 모델 출력 "+t.dims.join("×"));
   const b=t.data,list=[];
@@ -73,7 +79,7 @@ function decode(t,rgba){
       const pos=(5+k*3)*count+obj.index;
       return [b[pos],b[pos+count],b[pos+2*count]];
     });
-    obj.colors=shirtColors(obj.joints,rgba);
+    obj.colors=shirtColors(obj.joints,rgba,width,height);
     chosen.push(obj);
     if(chosen.length===16)break;
   }
@@ -85,20 +91,31 @@ self.onmessage=async({data})=>{
       const response=await fetch("vendor/yolov8n-pose.onnx");
       if(!response.ok)throw Error("YOLO 모델을 열 수 없습니다.");
       await openModel(new Uint8Array(await response.arrayBuffer()),data.aspect);
-      try{context=new OffscreenCanvas(width,height).getContext("2d",{willReadFrequently:true});}
-      catch{context=null;}
-      self.postMessage({type:"ready",bitmap:!!context,width,height});return;
+      const {width,height,context}=overview;
+      self.postMessage({type:"ready",bitmap:!!context && (!focus || !!focus.context),
+        width,height,focusSize:focus?.width||0});
+      return;
     }
+    const model=data.focused?focus:overview;
+    const {session,input,width,height}=model;
     let rgba;
-    try{rgba=readPixels(data);}
+    try{rgba=readPixels(data,model);}
     catch{self.postMessage({type:"fallback"});return;}
     const rgb=input.data,area=width*height;
     for(let i=0,p=0;i<area;i++,p+=4){rgb[i]=rgba[p]/255;rgb[i+area]=rgba[p+1]/255;rgb[i+2*area]=rgba[p+2]/255;}
-    const start=performance.now(),outputs=await session.run({[inputName]:input}),out=outputs[outputName];
+    const start=performance.now();
+    const outputs=await session.run({[session.inputNames[0]]:input}),out=outputs[session.outputNames[0]];
     try{
-      const people=decode(out,rgba);
+      const people=decode(out,rgba,width,height);
       self.postMessage({type:"frame",people,ms:performance.now()-start,frameId:data.frameId});
     }finally{out.dispose();}
-  }catch(e){self.postMessage({type:"error",message:String(e?.message||e)});}
+  }catch(e){
+    if(data.focused){
+      const failed=focus;
+      focus=null;
+      self.postMessage({type:"overview",frameId:data.frameId});
+      await failed?.session.release().catch(()=>{});
+    }else self.postMessage({type:"error",message:String(e?.message||e)});
+  }
 };
 

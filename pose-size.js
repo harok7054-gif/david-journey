@@ -1,12 +1,12 @@
 // Loaded in the pose worker only. Keep the original YOLOv8n weights and offline
 // sidecar intact. This export has a static head, so resizing images alone would
 // still run 640x640 convolutions. Rebuild its grids once per camera connection.
-function inputSize(aspect,threads){
+function inputSize(aspect){
   if(!(aspect>0) || !Number.isFinite(aspect))aspect=16/9;
   const ratio=Math.max(aspect,1/aspect);
-  // Less padding on wide cameras. Keep more detail on the threaded local server.
-  const wide=threads>1?512:416;
-  const short=Math.min(wide,Math.ceil(wide/ratio/32)*32);
+  // Keep enough detail to see distant hands when scanning the entire booth.
+  const wide=Math.min(416,Math.ceil(256*ratio/32)*32);
+  const short=Math.max(128,Math.min(256,Math.ceil(wide/ratio/32)*32));
   return aspect>=1?[wide,short]:[short,wide];
 }
 

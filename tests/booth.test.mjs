@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {setTimeout as wait} from "node:timers/promises";
 import {DancePlayer,shuffled,checkFile,fileLimit,totalLimit,trackLimit} from "../music.js";
-import {Vision} from "../camera.js";
+import {Vision,playerBox} from "../camera.js";
+import {unpack} from "../pose.js";
 
 const tracks=["first","second","third","disabled"].map((id,i)=>({
   id,name:id+".wav",enabled:i<3,blob:new Blob([id],{type:"audio/wav"})
@@ -135,4 +136,66 @@ test("Camera consumes the freshest frame immediately and cancels duplicate waits
   assert.equal(messages.length,3);
   await vision.capture(0);vision.stop();callback();
   await Promise.resolve();assert.equal(messages.length,3);
+});
+
+function target(x=.5){
+  const j=Array.from({length:17},()=>({x,y:.55,c:.9}));
+  j[5]={x:x-.045,y:.36,c:.9};j[6]={x:x+.045,y:.36,c:.9};
+  j[9]={x:x-.1,y:.24,c:.9};j[10]={x:x+.1,y:.24,c:.9};
+  return {person:{j,center:{x,y:.55}},base:{width:.09,height:.19}};
+}
+
+test("The crop follows a moving person without changing their global wrist or hip coordinates",()=>{
+  for(const x of [.15,.35,.5,.74,.85]){
+    const t=target(x),box=playerBox(t,16/9,192);
+    assert(box && box.px<=0 && box.w>=192);
+    const joints=t.person.j.map(p=>[box.px+(1-p.x)*box.w,box.py+p.y*box.h,p.c]);
+    const observed=unpack({joints,h:120,confidence:.9},box);
+    assert(Math.abs(observed.center.x-x)<1e-6);
+    for(const i of [9,10]){
+      assert(Math.abs(observed.j[i].x-t.person.j[i].x)<1e-6);
+      assert(Math.abs(observed.j[i].y-.24)<1e-6);
+    }
+  }
+  const edge=target();
+  edge.person.j[9].x=.225;
+  assert.equal(playerBox(edge,16/9,192),null);
+});
+
+test("Focus is bounded by full-frame reviews, broken tracks, and camera restart",async t=>{
+  const vid={videoWidth:1280,videoHeight:720,readyState:3,currentTime:0};
+  const results=[];
+  const old=globalThis.createImageBitmap;
+  globalThis.createImageBitmap=async()=>({close(){}});
+  const vision=new Vision(vid,()=>{},()=>{});
+  Object.assign(vision,{bitmap:true,width:416,height:256,focusSize:192,
+    worker:{postMessage:m=>results.push(m.focused),terminate(){}}});
+  t.after(()=>{vision.stop();globalThis.createImageBitmap=old;});
+  async function capture(){vid.currentTime++;await vision.capture(0);}
+  await capture();
+  vision.target=target();
+  for(let i=0;i<12;i++)await capture();
+  assert.deepEqual(results,[false,...Array(11).fill(true),false]);
+  vision.lastOverview-=910;await capture();assert.equal(results.at(-1),false);
+  await capture();assert.equal(results.at(-1),true);
+  vision.target=null;await capture();assert.equal(results.at(-1),false);
+  vision.target=target();vision.stop();assert.equal(vision.target,null);
+});
+
+test("Canvas fallback reads each model's actual dimensions when focus switches",async t=>{
+  const old=globalThis.document;
+  const sizes=[];
+  globalThis.document={createElement:()=>({getContext:()=>({
+    fillRect(){},drawImage(){},getImageData(x,y,w,h){
+      sizes.push([w,h]);return {data:new Uint8Array(w*h*4)};
+    }
+  })})};
+  const video={videoWidth:1280,videoHeight:720,readyState:3,currentTime:1};
+  const vision=new Vision(video,()=>{},()=>{});
+  t.after(()=>{vision.stop();globalThis.document=old;});
+  Object.assign(vision,{width:416,height:256,focusSize:192,worker:{postMessage(){},terminate(){}}});
+  for(const player of [null,target(),null]){
+    vision.target=player;video.currentTime++;await vision.capture(0);
+  }
+  assert.deepEqual(sizes,[[416,256],[192,192],[416,256]]);
 });

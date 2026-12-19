@@ -60,7 +60,7 @@ function home(){
   $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
   $("calStats").textContent="";stats=null;
   vision.stop();screen="home";mode="key";winDelay=0;game.begin();base=null;live=null;tracker=null;keyMove=0;missing=false;
-  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3";
+  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3.1";
   $("footerLeft").textContent="영적 황제, 다윗";$("footerRight").textContent="세계로교회 크리스마스";$("toast").textContent="";
 }
 function newSession(){
@@ -120,6 +120,7 @@ function visionStatus(msg,error=false){
   }
 }
 function resetTracking(){
+  vision.target=null;
   tracker=new PlayerLock($("seated").checked);
   base=null;live=null;lastGood=0;missing=false;
   sample=0;
@@ -156,11 +157,13 @@ function reportFrame(people,person,ms,latency){
   if(stats.updated && now-stats.updated<250)return;
   stats.updated=now;
   const report=stats.frames+"프레임　검출 "+pct(stats.detected)+"　자세 "+pct(stats.accepted);
-  const timing=vision.width+"×"+vision.height+"　추론 "+Math.round(ms)+" ms · 캡처부터 결과 "+Math.round(latency)+" ms";
+  const region=vision.focused?"참가자 "+vision.focusSize+"×"+vision.focusSize:"전체 "+vision.width+"×"+vision.height;
+  const timing=region+"　추론 "+Math.round(ms)+" ms · 캡처부터 결과 "+Math.round(latency)+" ms";
   if(screen==="cal")$("calStats").textContent=report+"　"+timing;
   $("headinfo").title=report+"　엄격 기준 "+pct(stats.strict)+"　"+timing;
 }
 function onPeople(people,ms,latency,capturedAt){
+  if(screen==="cal" && vision.focused)return;
   if(!tracker || mode!=="cam" || screen==="home" || document.hidden || dialog==="lost" || missing==="confirm")return;
   const now=performance.now();
   if(screen==="play" && now-lastGood>1500){missing="confirm";return;}
@@ -198,6 +201,9 @@ function onPeople(people,ms,latency,capturedAt){
     if(game.stage!==0)game.resetInput();
     note("다시 인식했어요. 계속해 주세요.");
   }
+  // The camera may narrow its view only after the game confirms one identity.
+  if(!dialog && people.length===1 && !frame.partial &&
+      person.j[9].c>=.5 && person.j[10].c>=.5)return {person,base};
 }
 function paintGuide(people,selected){
   const v=$("video"),cv=$("guide");

@@ -14,8 +14,10 @@ test("Rectangular YOLO preserves the export at 640 and never modifies the source
   const snapshot=original.slice();
   assert.deepEqual(api.resizePoseModel(original,640,640),snapshot);
   assert.deepEqual(Array.from(api.inputSize(16/9,1)),[416,256]);
-  assert.deepEqual(Array.from(api.inputSize(16/9,4)),[512,288]);
-  assert.deepEqual(Array.from(api.inputSize(9/16,4)),[288,512]);
+  assert.deepEqual(Array.from(api.inputSize(16/9,4)),[416,256]);
+  assert.deepEqual(Array.from(api.inputSize(9/16,4)),[256,416]);
+  assert.deepEqual(Array.from(api.inputSize(4/3,1)),[352,256]);
+  assert.deepEqual(Array.from(api.inputSize(1,4)),[256,256]);
   assert.throws(()=>api.resizePoseModel(original,416,230));
   assert.throws(()=>api.resizePoseModel(original.subarray(0,80),416,256));
   assert.deepEqual(original,snapshot);
@@ -38,14 +40,16 @@ test("Bundled WASM runs actual warm and cold predictions in both fast shapes and
     assert.equal(ready.type,"ready",ready.message);
     try{
       assert.deepEqual([ready.width,ready.height],[width,height]);
-      const pixels=new Uint8ClampedArray(width*height*4).fill(114).buffer;
-      for(const frameId of [1,2]){
-        await ctx.onmessage({data:{type:"predict",pixels,frameId}});
+      assert.equal(ready.focusSize,fallback?0:192);
+      for(const frameId of [1,2,3,4]){
+        const focused=!fallback && (frameId===2 || frameId===3);
+        const pixels=new Uint8ClampedArray((focused?192*192:width*height)*4).fill(114).buffer;
+        await ctx.onmessage({data:{type:"predict",pixels,frameId,focused}});
         const out=messages.shift();
         assert.equal(out.type,"frame",out.message);
         assert.equal(out.frameId,frameId);
         assert(Array.isArray(out.people));assert(out.ms>0);
       }
-    }finally{await runInNewContext("session.release()",ctx);}
+    }finally{await runInNewContext("Promise.all([overview.session.release(),focus?.session.release()])",ctx);}
   }
 });

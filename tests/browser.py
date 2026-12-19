@@ -39,7 +39,9 @@ window.Worker = class {
   terminate(){this.stopped=true;}
   postMessage(m) {
     const send = data => setTimeout(()=>{if(!this.stopped)this.onmessage({data});},12);
-    if(m.type==='load')return send({type:'ready',bitmap:true});
+    if(m.type==='load')return send({type:'ready',bitmap:true,width:416,height:256,focusSize:192});
+    if(m.focused)window.focusCount=(window.focusCount||0)+1;
+    else window.fullCount=(window.fullCount||0)+1;
     m.bitmap?.close();
     if(window.pose==='stall')return;
     const body=[[0,.18],[0,.2],[0,.2],[0,.2],[0,.2],[-.07,.34],[.07,.34],
@@ -227,6 +229,7 @@ def recovery(p):
     expect(p.locator("#footerLeft")).to_contain_text("앉은 자세")
     pose("down")
     expect(p.locator("#hint")).to_contain_text("노란색")
+    p.wait_for_function("window.focusCount >= 1",timeout=2500)
     pose("left")
     expect(p.locator("#choice0")).to_have_class("choice held", timeout=500)
     expect(p.locator("#hint")).to_contain_text("연습 성공")
@@ -277,7 +280,7 @@ def check_model(p):
     p.click("#camera")
     p.wait_for_function("parseInt(document.querySelector('#calStats').textContent)>=3",timeout=35000)
     size=p.locator("#calStats").inner_text()
-    assert "×" in size and "640×640" not in size, size
+    assert "전체" in size and "×" in size and "640×640" not in size, size
     p.locator("#panelbtns").get_by_text("처음 화면").click()
     assert p.locator("video").evaluate("v=>v.srcObject===null")
 
