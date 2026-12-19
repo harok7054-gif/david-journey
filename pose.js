@@ -1,6 +1,7 @@
 import {mix,clamp} from "./engine.js";
 
-const primary = [5,6,9,10,11,12];
+const torso = [5,6,11,12];
+const wrists = [9,10];
 const upper = [7,8];
 const limbs = [7,8,13,14,15,16];
 const visible = (p,min) => p && p.c>=min && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
@@ -11,8 +12,12 @@ export function unpack(d,b) {
   return {j,center:mix(j[11],j[12],.5),size:d.h/b.h,score:d.confidence,colors:d.colors};
 }
 
+export function visibleTorso(j){
+  return !!j && torso.every(i=>visible(j[i],.5));
+}
+
 export function valid(j,seated,strict=false){
-  if(!j || !primary.every(i=>visible(j[i],.5)))return false;
+  if(!visibleTorso(j) || !wrists.every(i=>visible(j[i],.5)))return false;
   let weak=0;
   for(const i of seated?upper:limbs){
     if(visible(j[i],.50))continue;
@@ -69,9 +74,11 @@ export function actions(j,b,seated){
     const step=(feet.x-hip.x-b.feet.x+b.hip.x)/b.width;
     moves.step=spread>.19 ? direction(step,.08) : 0;
   }
-  // A wrist hovering at shoulder height is neither a selection nor a deliberate release.
-  const lowered=j[9].y>j[5].y+.012 && j[10].y>j[6].y+.012;
-  return {hand:upL&&upR?2:upL?0:upR?1:-1,lowered,moves,
+  const handsVisible=wrists.every(i=>visible(j[i],.5));
+  // Unknown wrist positions cannot choose an answer or satisfy the release gate.
+  const hand=handsVisible?(upL&&upR?2:upL?0:upR?1:-1):null;
+  const lowered=handsVisible && j[9].y>j[5].y+.012 && j[10].y>j[6].y+.012;
+  return {hand,lowered,moves,
     move:clamp(.8*(shift*(seated?1.6:.82)+shoulder*(seated?1.7:.65)),-1,1)};
 }
 

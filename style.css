@@ -90,3 +90,6 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 #settings #manualPage{display:block;padding:1.8cqw 8cqw 3cqw;font-size:1.25cqw}
 #manualPage h3{margin:2cqw 0 .8cqw;border-top:1px solid #c8bb9e;padding-top:1cqw;color:#80542e;font-size:1.53cqw}
 #manualPage p{margin:.5cqw 0}
+
+#skipPractice{color:#263650;font-size:1.04cqw;margin-top:.25cqw;padding:.18cqw .05cqw}
+.choice:disabled{opacity:1}

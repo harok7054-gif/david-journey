@@ -305,3 +305,42 @@ test("Two consecutive unusable frames cannot complete selection",()=>{
   assert.equal(t.update([weak],3600).phase,"search");
   assert.equal(t.update([person(.42,1)],4200).progress,0);
 });
+
+test("Cropped legs do not interrupt a camera quiz after participant selection",()=>{
+  const t=new PlayerLock();
+  const volunteer=person(.42,1);
+  for(const i of [13,14,15,16]){
+    volunteer.j[i].c=.15;volunteer.j[i].y=1.2;
+  }
+  volunteer.j[7].c=.24;
+  for(let ms=0;ms<=3000;ms+=600)t.update([volunteer],ms,true);
+  assert(t.locked);
+  const response=t.update([volunteer],3600,true);
+  assert.equal(response.phase,"locked");
+  assert.equal(actions(response.person.j,baseline(volunteer.j),false).hand,1);
+});
+
+test("Brief uncertain wrist samples keep practice on the same step",()=>{
+  const g=new Journey();
+  tick(g,.2);
+  assert.equal(g.practice,"choose");
+  tick(g,.35,{hand:0});
+  tick(g,.23,{hand:null});
+  assert.equal(g.practice,"choose");
+  assert.equal(g.release,false);
+  tick(g,.3,{hand:0});
+  assert.equal(g.practice,"release");
+  tick(g,.2);
+  assert.equal(g.practice,null);
+});
+
+test("Skipping practice opens the original first question and does not reuse the raised hand",()=>{
+  const g=new Journey();
+  g.skipPractice();
+  assert.deepEqual([g.practice,g.index,g.score,g.life,g.questionTime],[null,0,0,3,0]);
+  tick(g,1,{hand:0});
+  assert.equal(g.feedback,null);
+  tick(g,.2);
+  tick(g,.7,{hand:0});
+  assert.equal(g.feedback.ok,true);
+});

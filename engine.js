@@ -115,7 +115,7 @@ export class Journey {
     this.practice=stage===0?"lower":null;
     this.events=[];
     this.stage=stage;this.status="play";this.elapsed=0;this.feedback=null;this.feedbackTime=0;this.questionTime=0;
-    this.hold=0;this.hand=-1;this.release=true;this.neutralTime=0;this.spears=[];this.gift=null;
+    this.hold=0;this.hand=-1;this.release=true;this.neutralTime=0;this.signalGap=0;this.spears=[];this.gift=null;
     this.waveIndex=0;this.giftIndex=0;this.invul=0;this.lastBeat=-1;this.beats=0;this.reason="";
     this.beatHold=0;this.cueStarted=0;this.beatFrame=null;this.pulse=-1;
   }
@@ -124,10 +124,18 @@ export class Journey {
     if(this.stage===1)this.life=3;
     this.enter(this.stage);
   }
+  clearGesture(){
+    this.hold=0;this.hand=-1;this.neutralTime=0;
+  }
   resetInput(){
-    this.hold=0;this.hand=-1;this.beatHold=0;this.beatFrame=null;
-    this.release=true;this.neutralTime=0;
-    if(this.practice==="choose")this.practice="lower";
+    this.clearGesture();
+    this.beatHold=0;this.beatFrame=null;
+    this.release=true;this.signalGap=0;
+  }
+  skipPractice(){
+    if(!this.practice || this.status!=="play")return;
+    this.practice=null;
+    this.resetInput();
   }
   end(reason){this.status="fail";this.reason=reason;this.events.push("fail");}
   answer(side){
@@ -151,6 +159,12 @@ export class Journey {
       if(this.index===this.questions.length-1){this.status="between";return;}
       this.index++;this.feedback=null;this.questionTime=0;this.release=true;this.neutralTime=0;
     }
+    if(input.hand===null){
+      this.signalGap+=dt;
+      if(this.signalGap>=.75)this.clearGesture();
+      return;
+    }
+    this.signalGap=0;
     // Never carry the calibration pose, a practice choice or a held key into a timed answer.
     if(this.release){
       this.neutralTime=input.hand===-1 && input.lowered!==false?this.neutralTime+dt:0;

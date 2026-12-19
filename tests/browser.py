@@ -226,7 +226,7 @@ def recovery(p):
     expect(p.locator("#playarea")).to_be_visible(timeout=10000)
     expect(p.locator("#footerLeft")).to_contain_text("앉은 자세")
     pose("down")
-    expect(p.locator("#prompt")).to_contain_text("한쪽 손만")
+    expect(p.locator("#hint")).to_contain_text("노란색")
     pose("left")
     expect(p.locator("#hint")).to_contain_text("연습 성공")
     pose("down")
@@ -265,6 +265,10 @@ def recovery(p):
     expect(p.locator("#visionStatus")).to_contain_text("권한")
     p.locator("#panelbtns").get_by_text("키보드로 체험").click()
     expect(p.locator("#clock")).to_have_text("연습")
+    p.locator("#skipPractice").click()
+    expect(p.locator("#clock")).to_have_text("1 / 5")
+    p.locator("#choice0").click()
+    expect(p.locator("#hint")).to_contain_text("정답이에요")
 
 
 def check_model(p):

@@ -160,7 +160,7 @@ function onPeople(people,ms,latency,capturedAt){
   if(!tracker || mode!=="cam" || screen==="home" || document.hidden || dialog==="lost" || missing==="confirm")return;
   const now=performance.now();
   if(screen==="play" && now-lastGood>1500){missing="confirm";return;}
-  const frame=tracker.update(people,capturedAt);
+  const frame=tracker.update(people,capturedAt,game.stage===0);
   if(screen==="play" && tracker.needConfirmation){missing="confirm";return;}
   const {person,phase,progress}=frame;
   const candidate=person??people.find(p=>rightRaised(p.j))??people[0];
@@ -189,7 +189,7 @@ function onPeople(people,ms,latency,capturedAt){
   sample++;lastGood=now;
   if(missing){
     missing=false;
-    game.resetInput();
+    if(game.stage!==0)game.resetInput();
     note("다시 인식했어요. 계속해 주세요.");
   }
 }
@@ -227,7 +227,8 @@ function trackingPause(){
   }
   if(gap>tracker.frameWindow && !missing)missing="missing";
   if(!missing)return false;
-  game.resetInput();
+  if(game.stage!==0)game.resetInput();
+  else if(gap>tracker.frameWindow)game.clearGesture();
   const msg=missing==="returning"?"참가자를 확인하고 있어요.":"인식 대기 · 원래 위치로 돌아와 주세요.";
   $("toast").textContent=msg+"　P 진행자 메뉴";
   return true;
@@ -240,14 +241,16 @@ function updateHud(){
   $("hp").innerHTML="♥".repeat(game.life)+'<span class="empty">'+"♡".repeat(3-game.life)+"</span>";$("hp").setAttribute("aria-label","하트 "+game.life+"개");
   $("clock").textContent=game.practice?"연습":st===0?(game.index+1)+" / 5":st===1?Math.max(0,Math.ceil(30-game.elapsed))+"초":game.beats+" / 8박";
   $("answers").hidden=st!==0;$("beatbar").hidden=st!==2;
+  const skip=$("skipPractice");
+  if(skip)skip.hidden=!game.practice;
   if(st===0){
     const cam=mode==="cam",lower=cam?"양손을 어깨 아래로 내려 주세요.":"양쪽 방향키에서 손을 떼세요.";
     const select=cam?"한쪽 손만 어깨 위로 0.6초 드세요.":"← 또는 → 방향키를 0.6초 누르세요.";
     if(game.practice){
       $("reference").textContent="선택 연습　·　시간과 하트가 줄지 않아요";
-      $("prompt").textContent=game.practice==="choose"?select:lower;
-      $("hint").textContent=game.practice==="lower"?"먼저 준비 자세를 확인할게요.":
-        game.practice==="choose"?"어느 쪽이든 노란색이 가득 차면 성공이에요.":"연습 성공! 준비 자세로 돌아오면 첫 문제가 시작됩니다.";
+      $("prompt").textContent=select;
+      $("hint").textContent=game.practice==="release"?"연습 성공! "+lower:
+        game.release?lower:"어느 쪽이든 노란색이 가득 차면 성공이에요.";
     }else{
       $("reference").textContent=q.reference+"　·　"+q.who+"　|　"+(fb?"정답 풀이":"말씀 퀴즈");
       $("prompt").textContent="“"+(fb?q.line.replace("□",()=>q.answers[q.correct]):q.line)+"”";
@@ -260,6 +263,7 @@ function updateHud(){
       box.querySelector("small").textContent=cam?(n?"오른손":"왼손"):(n?"→":"←");
       box.querySelector("b").textContent=value;
       box.querySelector("b").classList.toggle("long",value.length>4);
+      box.disabled=!!game.practice || !!fb;
       box.className="choice"+(fb && n===q.correct?" right":fb && n===fb.side?" wrong":game.hand===n?" held":"");
       box.style.setProperty("--fill",(game.hand===n?clamp(game.hold/.6,0,1)*100:0)+"%");
     }
@@ -344,6 +348,17 @@ function step(now){
 }
 async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await $("board").requestFullscreen();}catch{note("브라우저에서 F11을 눌러 전체 화면으로 전환하세요.");}}
 $("full").onclick=fullscreen;$("audio").onclick=toggleAudio;$("pause").onclick=pause;
+$("skipPractice")?.addEventListener("click",()=>{
+  if(screen!=="play" || dialog || !game.practice)return;
+  game.skipPractice();updateHud();
+});
+for(const side of [0,1]){
+  $("choice"+side).onclick=()=>{
+    if(screen==="play" && !dialog && game.stage===0 && game.status==="play" && !game.practice && !game.feedback){
+      game.answer(side);updateHud();
+    }
+  };
+}
 $("seated").onchange=()=>{if(screen==="cal" && !cameraError)resetTracking();};
 $("admin").onclick=()=>{
   if(screen!=="home" || dialog)return;

@@ -1,4 +1,4 @@
-import {baseline,rightRaised,uncertainRaisedHand,valid} from "./pose.js";
+import {baseline,rightRaised,uncertainRaisedHand,valid,visibleTorso} from "./pose.js";
 import {clamp,distance,mix} from "./engine.js";
 
 export const LOCK_MS=3000;
@@ -108,9 +108,9 @@ export class PlayerLock {
     this.last=p;
     this.lastSeen=now;
   }
-  update(people,now){
+  update(people,now,torsoOnly=false){
     const window=this.observeFrame(now);
-    const ready=people.filter(p=>valid(p.j,this.seated));
+    const ready=people.filter(p=>torsoOnly?visibleTorso(p.j):valid(p.j,this.seated));
     if(!this.locked){
       const raised=people.filter(p=>rightRaised(p.j));
       const gap=now-this.lastSeen;
