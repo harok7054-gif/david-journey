@@ -132,3 +132,9 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 .quiz .choice.wrong{background:#ffc5b7;border-color:#ff7a66}
 .quiz .choice.wrong b{color:#9a291e;text-decoration:line-through}
 @media(prefers-reduced-motion:reduce){#shout:not([hidden]){animation:none}}
+
+#transition{display:flex;align-items:center;gap:1.15cqw;margin:1.5cqw 0 .2cqw;color:#854316}
+#remaining{font-size:1.53cqw;line-height:1.35;white-space:nowrap;font-variant-numeric:tabular-nums}
+#transition span{flex:1;overflow:hidden;height:.74cqw;border-radius:1cqw;background:#e1d6c2}
+#timebar{display:block;height:100%;transform-origin:left center;background:linear-gradient(90deg,#a94c22,#e59726)}
+#overlay:has(#transition:not([hidden])) .panelbtns button:last-child{margin-left:auto}

@@ -1,5 +1,6 @@
 import {clamp,shapes,spearAt,giftAt,point,spearTiming,danceCue} from "./engine.js";
 import {danceRig} from "./character.js";
+import {drawMichal} from "./cinema.js";
 function line(c,a,b,color,w){
   c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.strokeStyle=color;c.lineWidth=w;c.lineCap="round";c.stroke();
 }
@@ -90,12 +91,21 @@ function danceTeacher(c,avatar,game,player){
 export class Scene{
   constructor(canvas,background,character){
     this.c=canvas.getContext("2d");this.back=background;this.avatar=character;
+    this.backdrop=document.createElement("canvas");this.backdrop.width=1280;this.backdrop.height=540;
     this.layer=document.createElement("canvas");this.layer.width=1280;this.layer.height=540;
   }
   draw(game,j,now){
     const c=this.c,stage=game.stage,H=this.back.height,W=this.back.width;
-    const sy=Math.round(H*stage/3)+1,sh=Math.round(H*(stage+1)/3)-sy-1;
-    c.clearRect(0,0,1280,540);c.drawImage(this.back,0,sy,W,sh,0,0,1280,540);
+    // Crop and resample the chapter artwork once on each stage change.
+    if(this.cachedStage!==stage){
+      const sy=Math.round(H*stage/3)+1,sh=Math.round(H*(stage+1)/3)-sy-1;
+      const bg=this.backdrop.getContext("2d");
+      bg.clearRect(0,0,1280,540);
+      bg.drawImage(this.back,0,sy,W,sh,0,0,1280,540);
+      this.cachedStage=stage;
+    }
+    c.drawImage(this.backdrop,0,0);
+    if(stage===2)drawMichal(c,game.elapsed);
     if(stage===1)for(const spear of game.spears)spearPaint(c,spear);
     if(stage===2 && game.beats<8)danceTeacher(c,this.avatar,game,j);
     c.save();if(stage===1 && game.invul>0 && Math.floor(now*12)%2===0)c.globalAlpha=.53;

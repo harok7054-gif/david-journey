@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="media-src 'self' blob: data:; connect-src 'self' blob: data:">
 <title>다윗의 여정 · 세계로교회 대학부</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./style.css"></head>
 <body><main id="board">
-<header><div class="brand"><i class="stripes"></i><span>세계로교회 대학부</span></div><div class="headinfo" id="headinfo">크리스마스 부스 · v3.3</div>
+<header><div class="brand"><i class="stripes"></i><span>세계로교회 대학부</span></div><div class="headinfo" id="headinfo">크리스마스 부스 · v3.4</div>
 <nav><button id="admin" hidden>관리자 설정</button><button id="audio" aria-label="소리 끄기" title="소리 전환">소리 켜짐</button><button id="pause" hidden>일시정지</button><button id="full" title="전체 화면 (F)">⛶ 전체 화면</button></nav></header>
 <section id="home">
 <div class="hero"></div><div class="intro"><div class="series"><i></i> 영적 황제, 다윗</div>
@@ -57,6 +57,10 @@
 </div></section>
 <div id="overlay" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
 <div id="eyebrow" class="series"></div><h2 id="panelTitle"></h2><p id="panelText"></p>
+<div id="transition" hidden>
+  <strong id="remaining" role="timer"></strong>
+  <span aria-hidden="true"><i id="timebar"></i></span>
+</div>
 <div id="cameraUI" hidden><div class="preview"><video id="video" autoplay muted playsinline></video><canvas id="guide"></canvas><strong id="holdTime">3초</strong></div><div class="calrow"><span id="visionStatus" role="status"></span><label><input id="seated" type="checkbox"> 앉아서 진행</label></div><div class="calmeter"><i id="calfill"></i></div><small id="calStats"></small></div>
 <div class="panelbtns" id="panelbtns"></div></section></div>
 <aside id="foot"><span id="footerLeft">영적 황제, 다윗</span><span id="footerRight">세계로교회 크리스마스</span></aside>

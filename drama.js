@@ -2,10 +2,25 @@
 // A pause stops the nodes. Resuming recreates them at the same position.
 export const scenes=[
   {name:"골리앗",place:"엘라 골짜기",first:["그 막대기로","날 이기겠다고?"],last:["덤벼라,","다윗!"]},
-  {name:"사울",place:"사울의 궁정",first:["네가 나보다","강하다고?"],last:["어디 한번","피해 봐라!"]}
+  {name:"사울",place:"사울의 궁정",first:["네가 나보다","강하다고?"],last:["어디 한번","피해 봐라!"]},
+  {name:"다윗",place:"다윗성의 축제",first:["야호!","드디어 언약궤가"],last:["성전에","들어오다니!"],cut:2.62}
 ];
 export const cries=["내 창을 받아라","네이놈 다윗","감히 또 피해?","죽어라 다윗!"];
 export const duration=5;
+// The intermission is independent of both the film clock and playable time.
+export class Intermission {
+  constructor(){this.reset();}
+  reset(){this.left=5;this.paused=false;}
+  get seconds(){return Math.ceil(this.left-1e-7);}
+  step(dt){
+    if(this.paused || !this.left)return false;
+    this.left=Math.max(0,this.left-Math.max(0,dt));
+    if(this.left>1e-7)return false;
+    this.left=0;
+    return true;
+  }
+}
+
 export class Drama {
   constructor(random=Math.random){this.random=random;this.reset();}
   reset(stage=-1){
@@ -16,9 +31,11 @@ export class Drama {
   get intro(){return this.stage>=0 && this.time<duration;}
   get line(){
     if(!this.intro || this.time<.42 || this.time>=4.9)return "";
-    return scenes[this.stage][this.time<2.9?"first":"last"].join(" ");
+    const scene=scenes[this.stage];
+    return scene[this.time<(scene.cut??2.9)?"first":"last"].join(" ");
   }
   get voice(){
+    if(this.stage===2 && this.intro)return {id:"festival",offset:this.time,length:duration-this.time};
     if(this.intro)return {id:this.stage,offset:this.stage*5+this.time,length:duration-this.time};
     if(!this.shout)return null;
     const {idx,age}=this.shout;
@@ -42,7 +59,7 @@ export class Drama {
   }
 }
 
-const urls=["./assets/battle.ogg","./assets/palace.ogg","./assets/voices.ogg"];
+const urls=["./assets/battle.ogg","./assets/palace.ogg","./assets/voices.ogg","./assets/festival.ogg"];
 export class Soundtrack {
   constructor(){this.buffers=[];}
   load(ctx){
@@ -77,9 +94,13 @@ export class Soundtrack {
     const voice=drama.voice;
     if(this.speech?.id!==voice?.id)this.stop("speech");
     if(this.score?.id!==stage)this.stop("score");
-    if(voice && !this.speech && this.buffers[2] && voice.length>.04){
-      this.start("speech",voice.id,this.buffers[2],voice.offset,1.05,voice.length);
+    // The 5-second festival cue contains the voice and music. Never loop it
+    // or let it compete with the operator's playlist after the cut.
+    const track=this.buffers[stage===2?3:2];
+    if(voice && !this.speech && track && voice.length>.04){
+      this.start("speech",voice.id,track,voice.offset,1.05,voice.length);
     }
+    if(stage===2)return;
     // Leave the warning chime and the spoken lines clear above the backing track.
     const volume=this.speech?.source?.buffer ? .22 : .39;
     if(!this.score && this.buffers[stage]){

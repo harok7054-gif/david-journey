@@ -172,7 +172,7 @@ def keyboard_game(p):
     p.click("#keyboard")
     advance(.3)
     expect(p.locator("#audio")).to_have_text("소리 켜짐")
-    p.wait_for_function("[18,24,30].every(seconds => decoded.includes(seconds))", timeout=10000)
+    p.wait_for_function("[5,18,24,30].every(seconds => decoded.includes(seconds))", timeout=10000)
     hold("ArrowRight",14)
     expect(p.locator("#clock")).to_have_text("연습")
     expect(p.locator("#hp")).to_have_attribute("aria-label","하트 3개")
@@ -196,10 +196,16 @@ def keyboard_game(p):
         hold("Arrow"+key,.7)
         expect(p.locator("#hint")).to_have_text("정답이에요.")
         advance(1.8)
-    advance(6)
     expect(p.locator("#panelTitle")).to_have_text("사울의 창 피하기")
-    action("준비 완료")
-    advance(1.25)
+    expect(p.locator("#remaining")).to_have_text("5초 뒤 자동 시작")
+    advance(1.1)
+    action("잠시 멈춤")
+    advance(7)
+    expect(p.locator("#remaining")).to_have_text("자동 진행 멈춤")
+    p.keyboard.press("p")
+    advance(3.1)
+    expect(p.locator("#remaining")).to_have_text("1초 뒤 자동 시작")
+    advance(1.65)
     expect(p.locator("#filmText")).to_contain_text("사울")
     expect(p.locator("#clock")).to_have_text("30초")
     assert p.evaluate("played.some(x=>x.duration===30 && x.loop) && played.some(x=>x.duration===18 && x.offset>=5)")
@@ -230,8 +236,22 @@ def keyboard_game(p):
         time=start+.45
     advance(30.2-time)
     expect(p.locator("#panelTitle")).to_have_text("언약궤 축제의 춤")
-    action("준비 완료")
-    advance(.1)
+    expect(p.locator("#remaining")).to_have_text("5초 뒤 자동 시작")
+    advance(4.5)
+    expect(p.locator("#remaining")).to_have_text("1초 뒤 자동 시작")
+    advance(1.3)
+    expect(p.locator("#filmText")).to_contain_text("야호! 드디어 언약궤가")
+    assert p.evaluate("played.at(-1).duration===5 && !played.at(-1).loop && !window.song")
+    p.keyboard.press("p")
+    advance(7)
+    expect(p.locator("#filmText")).to_contain_text("야호!")
+    p.keyboard.press("p")
+    advance(2.25)
+    expect(p.locator("#filmText")).to_contain_text("성전에 들어오다니!")
+    expect(p.locator("#clock")).to_have_text("0 / 8박")
+    assert p.evaluate("!window.song && played.at(-1).offset>=.6")
+    advance(2.15)
+    expect(p.locator("#film")).to_be_hidden()
     p.wait_for_function("song && !song.paused && song.currentTime > 0")
     p.evaluate("window.first=song; first.currentTime=8.25")
     p.wait_for_function("song!==first && !song.paused && song.currentTime>0")
@@ -248,10 +268,14 @@ def keyboard_game(p):
     advance(31)
     assert p.evaluate("song.paused && !song.hasAttribute('src')")
     action("이 장면 다시")
+    advance(.6)
+    assert p.evaluate("song.paused")
+    p.click("#skipFilm")
     p.wait_for_function("!song.paused && song.currentTime>0 && song.duration!==seconds")
     advance(31)
     p.evaluate("window.blockPlay=true")
     action("이 장면 다시")
+    p.click("#skipFilm")
     advance(.5)
     expect(p.locator("#reference")).to_contain_text("재생 차단")
     p.click("#audio")
@@ -413,6 +437,53 @@ def unavailable_audio(p):
     }""")
 
 
+def transition_controls(p):
+    # A manual start must cancel the old countdown. An operator who switches
+    # tabs or participants must not come back to a game already in progress.
+    p.evaluate("""() => {
+      window.worldFrames=0;
+      const draw=CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage=function(...args) {
+        if(this.canvas.id==="world")worldFrames++;
+        return draw.apply(this,args);
+      };
+    }""")
+    def quiz():
+        p.click("#keyboard")
+        p.click("#skipPractice")
+        p.click("#skipFilm")
+        for side in [0,1,0,1,0]:
+            p.click("#choice"+str(side))
+            p.evaluate("advance(1.65)")
+        expect(p.locator("#transition")).to_be_visible()
+    quiz()
+    before=p.evaluate("worldFrames")
+    p.evaluate("""() => {
+      advance(1);
+      Object.defineProperty(document,'hidden',{configurable:true,value:true});
+      document.dispatchEvent(new Event('visibilitychange'));
+      advance(8);
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+      advance(7);
+    }""")
+    assert p.evaluate("worldFrames")==before
+    expect(p.locator("#remaining")).to_have_text("자동 진행 멈춤")
+    p.get_by_text("바로 시작",exact=True).click()
+    expect(p.locator("#film")).to_be_visible()
+    p.click("#skipFilm")
+    p.evaluate("advance(5.5)")
+    expect(p.locator("#transition")).to_be_hidden()
+    expect(p.locator("#clock")).to_have_text("25초")
+    p.keyboard.press("p")
+    p.get_by_text("다음 참가자",exact=True).click()
+    quiz()
+    p.get_by_text("다음 참가자",exact=True).click()
+    p.evaluate("advance(10)")
+    expect(p.locator("#home")).to_be_visible()
+    expect(p.locator("#film")).to_be_hidden()
+
+
 def no_storage(p):
     p.click("#admin")
     p.click("#quizForm .primary")
@@ -433,6 +504,7 @@ if __name__=="__main__":
                 (workflow,FAST_CLOCK),
                 (check_model,""),
                 (recovery,POSE_WORKER),
+                (transition_controls,FAST_CLOCK),
                 (unavailable_audio,"window.AudioContext = undefined;"),
                 (no_storage,"for(const key of ['localStorage','indexedDB'])Object.defineProperty(window,key,{get(){throw Error('blocked')}});"),
             ]:

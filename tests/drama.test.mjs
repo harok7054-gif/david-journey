@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Drama,Soundtrack,cries} from "../drama.js";
+import {Drama,Soundtrack,Intermission,cries} from "../drama.js";
 import {Journey} from "../engine.js";
 import {rig} from "../character.js";
 
-test("both scenes have five seconds of timed speech and skip clears the intro",()=>{
+test("the two challenges have five seconds of timed speech and skip clears the intro",()=>{
   const d=new Drama();
   for(const stage of [0,1]){
     d.reset(stage);
@@ -92,4 +92,54 @@ test("muting and pausing stop both nodes, resume seeks, reset removes the previo
   assert.ok(!s.speech && s.score);
   d.reset();s.sync(d,true);
   assert.ok(!s.speech && !s.score);
+});
+
+test("countdown fires once after five visible seconds, never while held",()=>{
+  const timer=new Intermission();
+  assert.equal(timer.seconds,5);
+  assert.equal(timer.step(1.1),false);
+  assert.equal(timer.seconds,4);
+  timer.paused=true;
+  assert.equal(timer.step(12),false);
+  timer.paused=false;
+  assert.equal(timer.step(3.89),false);
+  assert.equal(timer.seconds,1);
+  assert.equal(timer.step(.01),true);
+  assert.equal(timer.step(1),false);
+  timer.reset();
+  for(let i=0;i<299;i++)assert.equal(timer.step(1/60),false);
+  assert.equal(timer.step(1/60),true);
+});
+
+test("the dance film uses its own audio and timed captions, never a spear slice",()=>{
+  const d=new Drama();
+  d.reset(2);d.step(.6);
+  assert.equal(d.line,"야호! 드디어 언약궤가");
+  assert.deepEqual(d.voice,{id:"festival",offset:.6,length:4.4});
+  d.step(2.2);
+  assert.equal(d.line,"성전에 들어오다니!");
+  d.thrown();
+  assert.equal(d.shout,null);
+  d.skip();
+  assert.equal(d.line,"");
+  assert.equal(d.voice,null);
+  assert.equal(d.intro,false);
+});
+
+test("festival audio is one-shot, seeks on resume and leaves the dance playlist alone",()=>{
+  const d=new Drama(),s=new Soundtrack(),played=[];
+  s.ctx={state:"running",currentTime:1,
+    createBufferSource:()=>({connect(){},disconnect(){},start(...args){played.push({buffer:this.buffer,loop:this.loop,args});},stop(){this.stopped=true;}}),
+    createGain:()=>({gain:{setTargetAtTime(){}},connect(){},disconnect(){}})};
+  s.buffers=[24,30,18,5].map(duration=>({duration}));
+  d.reset(2);s.sync(d,true);d.step(2.5);
+  const first=s.speech.source;
+  s.sync(d,true);s.sync(d,false);
+  assert.equal(first.stopped,true);
+  s.sync(d,true);
+  assert.deepEqual(played.map(p=>p.args),[[0,0,5],[0,2.5,2.5]]);
+  assert.ok(played.every(p=>p.buffer.duration===5 && !p.loop));
+  d.step(2.5);s.sync(d,true);d.step(12);s.sync(d,true);
+  assert.ok(!s.speech && !s.score);
+  assert.equal(played.length,2);
 });

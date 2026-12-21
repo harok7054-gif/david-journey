@@ -2,7 +2,7 @@ import {Journey,chapters,clamp,danceCue,phaseAt,waves} from "./engine.js";
 import {Settings} from "./settings.js";
 import {DancePlayer} from "./music.js";
 import {Character,rig,danceRig} from "./character.js";
-import {Drama,Soundtrack,scenes} from "./drama.js";
+import {Drama,Soundtrack,Intermission,scenes} from "./drama.js";
 import {drawIntro} from "./cinema.js";
 import {Scene} from "./scene.js";
 import {actions,baseline,rightRaised,PoseMotion,valid} from "./pose.js";
@@ -10,7 +10,8 @@ import {Vision} from "./camera.js";
 import {PlayerLock} from "./tracking.js";
 
 const $=id=>document.getElementById(id);
-const drama=new Drama(),score=new Soundtrack();
+const drama=new Drama(),score=new Soundtrack(),countdown=new Intermission();
+let filmFrame=-1;
 const filmContext=$("filmCanvas").getContext("2d");
 const keys=new Set(),game=new Journey(),neutral={hand:-1,move:0,dance:0};
 let mode="key",screen="home",dialog="",scene,prev=performance.now(),rendered="",keyMove=0,tracker=null,live=null,base=null;
@@ -43,19 +44,19 @@ function toggleAudio(){
 }
 function note(txt,time=1.5){$("toast").textContent=txt;toastUntil=performance.now()+time*1000;}
 function syncMusic(){
-  if(screen!=="play" || game.stage!==2){music.pause();return;}
+  if(screen!=="play" || game.stage!==2 || drama.intro){music.pause();return;}
   if(game.status!=="play"){if(music.running || music.audio)music.stop();return;}
   if(sound && !dialog && !missing && !document.hidden)music.resume();
   else music.pause();
 }
 function closePanel(){
-  dialog="";$("overlay").hidden=true;$("cameraUI").hidden=true;keys.clear();
+  dialog="";$("transition").hidden=true;$("overlay").hidden=true;$("cameraUI").hidden=true;keys.clear();
   $("pause").hidden=screen!=="play";
   $("home").inert=false;$("playarea").inert=false;
   prev=performance.now();
 }
 function panel(kind,tag,title,body,buttons,camera=false){
-  dialog=kind;keys.clear();$("overlay").hidden=false;$("cameraUI").hidden=!camera;
+  dialog=kind;$("transition").hidden=kind!=="between";keys.clear();$("overlay").hidden=false;$("cameraUI").hidden=!camera;
   $("pause").hidden=true;
   $("home").inert=true;$("playarea").inert=true;
   music.pause();score.pause();
@@ -71,7 +72,7 @@ function home(){
   $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
   $("calStats").textContent="";stats=null;
   vision.stop();screen="home";mode="key";winDelay=0;game.begin();base=null;live=null;tracker=null;keyMove=0;missing=false;
-  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3.3";
+  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3.4";
   $("footerLeft").textContent="영적 황제, 다윗";$("footerRight").textContent="세계로교회 크리스마스";$("toast").textContent="";
 }
 function newSession(){
@@ -332,12 +333,16 @@ function resetDrama(){
   $("filmText").textContent="";$("shout").hidden=true;
 }
 function paintFilm(){
+  // The film is authored at 30 fps. Keep input, audio and game ticks independent.
+  const frame=Math.floor(drama.time*30);
+  if(frame===filmFrame)return;
+  filmFrame=frame;
   drawIntro(filmContext,scene.back,drama.stage,drama.time);
   const text=drama.line?scenes[drama.stage].name+"  "+drama.line:"";
   if($("filmText").textContent!==text)$("filmText").textContent=text;
 }
 function openFilm(){
-  resetDrama();drama.reset(game.stage);
+  resetDrama();drama.reset(game.stage);filmFrame=-1;
   keys.clear();game.resetInput();
   $("toast").textContent="";$("film").hidden=false;$("dock").inert=true;
   paintFilm();
@@ -346,9 +351,12 @@ function finishFilm(){
   if(screen!=="play" || dialog || $("film").hidden)return;
   if(drama.intro){drama.skip();score.pause();}
   keys.clear();game.resetInput();
+  // Replace the previous stage behind the film before revealing the canvas.
+  const pose=mode==="cam"?live?.at(performance.now()):null;
+  scene.draw(game,rig(game.stage,0,pose,vision.aspect||1,game.seated,neutral,game.score),performance.now()/1000);
   $("film").hidden=true;$("dock").inert=false;$("filmText").textContent="";
   prev=performance.now();
-  rendered="";updateHud();
+  rendered="";updateHud();syncMusic();
 }
 function showShout(){
   const bubble=$("shout"),shout=drama.shout;
@@ -358,7 +366,6 @@ function showShout(){
   }
 }
 function startStage(retry=false){
-  resetDrama();
   if(retry)game.retry();
   else game.enter(game.stage+1);
   if(game.stage===2){
@@ -366,8 +373,20 @@ function startStage(retry=false){
     music.start(sessionTracks);
   }
   keyMove=0;winDelay=0;play();
-  if(game.stage===1)openFilm();
+  if(game.stage>0)openFilm();else resetDrama();
   if(!trackingPause()){syncMusic();tone(522);}
+}
+function drawCountdown(){
+  const label=countdown.paused?"자동 진행 멈춤":countdown.seconds+"초 뒤 자동 시작";
+  if($("remaining").textContent!==label)$("remaining").textContent=label;
+  $("timebar").style.transform="scaleX("+countdown.left/5+")";
+}
+function toggleCountdown(){
+  if(dialog!=="between")return;
+  countdown.paused=!countdown.paused;
+  $("holdCountdown").textContent=countdown.paused?"자동 진행 재개":"잠시 멈춤";
+  prev=performance.now();
+  drawCountdown();
 }
 function stepStatus(now){
   if(dialog || game.status==="play")return;
@@ -375,8 +394,11 @@ function stepStatus(now){
     const next=game.stage+1;
     const instruction=next===1?"말씀 "+game.score+"문제 정답 · 하트 "+game.life+"개\n30초간 줄무늬를 피하고 하트를 손으로 받으세요.\n"+(mode==="key"?"← → 이동　·　A 왼손　·　D 오른손":game.seated?"상체를 좌우로 기울여 보세요.":"양옆에 움직일 공간을 확인하세요."):
       "30초 통과! 오른쪽 시범을 따라 왼쪽부터 총 8박을 채우세요.\n"+(mode==="key"?"← → 방향키를 번갈아 누르세요.":"금색 원으로 표시한 곳을 움직여 보세요.")+"\n음악은 화면 위 소리 버튼으로 켜고 끌 수 있어요.";
+    countdown.reset();
     panel("between","다음 장면　/　0"+(next+1),chapters[next],instruction,
-      [["준비 완료 · 시작",()=>startStage(),"primary"],["다음 참가자",home,"textbtn"]]);
+      [["바로 시작",()=>startStage(),"primary"],["잠시 멈춤",toggleCountdown],["다음 참가자",home,"textbtn"]]);
+    $("panelbtns").children[1].id="holdCountdown";
+    drawCountdown();
   }else if(game.status==="win"){
     if(!winDelay){winDelay=now+1400;return;}if(now<winDelay)return;
     panel("win","세 장면 완주","다윗의 여정을 마쳤어요","말씀 "+game.score+" / 5  ·  사울의 궁정 30초  ·  축제 8박\n이제 수금 공방에서 나만의 선율을 연주해 보세요.",[["다음 참가자",home,"primary"]]);
@@ -394,20 +416,32 @@ function keysInput(dt){
 function step(now){
   const delta=Math.max(0,(now-prev)/1000),dt=Math.min(.075,delta);prev=now;
   if(screen==="play" && scene){
-    const lost=trackingPause(),running=!dialog && !lost && !document.hidden;
-    if(drama.intro){
-      if(running){
-        drama.step(delta);
-        if(drama.intro)paintFilm();
-        else finishFilm();
+    // Freeze the last rendered pose behind overlays. An intermission advances
+    // only while visible and leaves failure, recovery and finale screens alone.
+    if(dialog || document.hidden){
+      if(dialog==="between" && !document.hidden && !countdown.paused){
+        if(countdown.step(delta))startStage();
+        else drawCountdown();
       }
-      score.sync(drama,sound && running);
-      if(!lost && now>toastUntil)$("toast").textContent="";
+      requestAnimationFrame(step);
+      return;
+    }
+    if(trackingPause()){
+      score.pause();music.pause();
+      requestAnimationFrame(step);
+      return;
+    }
+    if(drama.intro){
+      drama.step(delta);
+      if(drama.intro)paintFilm();
+      else finishFilm();
+      score.sync(drama,sound);
+      if(now>toastUntil && $("toast").textContent)$("toast").textContent="";
       requestAnimationFrame(step);
       return;
     }
     const pose=live?.at(now);
-    const input=mode==="key"?keysInput(dialog?0:dt):pose&&base
+    const input=mode==="key"?keysInput(dt):pose&&base
       ? actions(game.stage===1?pose:live.target,base,game.seated,live.raw):neutral;
     if(mode==="cam"){
       input.seated=game.seated;
@@ -418,11 +452,9 @@ function step(now){
       ? danceRig(danceCue(game.beats).move,input.dance,1,372)
       : rig(game.stage,input.move,pose,vision.aspect||1,game.seated,input,game.score);
     const practicing=game.practice;
-    if(running){
-      drama.step(dt);
-      game.tick(dt,input,j);
-      if(practicing && !game.practice)openFilm();
-    }
+    drama.step(dt);
+    game.tick(dt,input,j);
+    if(practicing && !game.practice)openFilm();
     if(game.stage===2)syncMusic();
     scene.draw(game,j,now/1000);
     for(const event of game.events.splice(0)){
@@ -439,9 +471,9 @@ function step(now){
       if(event==="hit")note("하트 −1",.9);if(event==="gift"){note("요나단의 선물 · 하트 회복");tone(660,.18);}
       if(event==="win"){tone(659,.28,.12);tone(784,.4,.32);}
     }
-    if(!lost && now>toastUntil)$("toast").textContent="";
+    if(now>toastUntil && $("toast").textContent)$("toast").textContent="";
     showShout();
-    score.sync(drama,sound && running && game.status==="play");
+    score.sync(drama,sound && game.status==="play");
     if(!dialog){updateHud();stepStatus(now);}
   }
   requestAnimationFrame(step);
@@ -473,7 +505,10 @@ document.addEventListener("keydown",e=>{
   if(screen==="settings" || e.ctrlKey || e.altKey || e.metaKey)return;
   if(e.code==="KeyF"&&!e.repeat){e.preventDefault();fullscreen();return;}
   if((e.code==="KeyP"||e.code==="Escape")&&!e.repeat){
-    if(dialog==="pause"){closePanel();prev=performance.now();}else pause();return;
+    if(dialog==="between")toggleCountdown();
+    else if(dialog==="pause")closePanel();
+    else pause();
+    return;
   }
   if(screen==="play" && drama.intro && !dialog){
     if(e.code==="Space" && document.activeElement?.tagName!=="BUTTON"){
@@ -484,7 +519,7 @@ document.addEventListener("keydown",e=>{
   if(["ArrowLeft","ArrowRight","KeyA","KeyD"].includes(e.code) && screen==="play" && !dialog){e.preventDefault();if(!e.repeat)keys.add(e.code);}
 });
 document.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>keys.clear());
-document.addEventListener("visibilitychange",()=>{keys.clear();if(document.hidden){settings.stopPreview();if(screen==="cal" && !cameraError)resetTracking();pause();}});
+document.addEventListener("visibilitychange",()=>{keys.clear();if(document.hidden){settings.stopPreview();if(screen==="cal" && !cameraError)resetTracking();if(dialog==="between" && !countdown.paused)toggleCountdown();else pause();}});
 window.addEventListener("pagehide",()=>{vision.stop();score.pause();music.stop();settings.stopPreview();});
 document.addEventListener("fullscreenchange",()=>{$("full").textContent=document.fullscreenElement?"⛶ 창으로":"⛶ 전체 화면";});
 async function init(){
