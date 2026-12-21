@@ -9,7 +9,7 @@ try {
 } catch {
     try {
         $localCopy = Invoke-WebRequest -Uri ($gameUrl + 'game-id.txt') -TimeoutSec 2 -UseBasicParsing
-        $sameGame = $localCopy.Content.ToString().Trim() -eq 'segyero-david-journey-3.4'
+        $sameGame = $localCopy.Content.ToString().Trim() -eq 'segyero-david-journey-3.5'
     } catch { $sameGame = $false }
     if ($sameGame -and !$NoBrowser) { Start-Process $gameUrl; exit 0 }
     Write-Host "The port $Port is in use. Close the earlier game server, or run serve.ps1 -Port 8767."

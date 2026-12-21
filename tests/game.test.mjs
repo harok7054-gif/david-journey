@@ -60,8 +60,8 @@ test("Resetting input discards a partial gesture without resetting the quiz cloc
 test("Only compatible five-question sets are accepted and each run owns a snapshot",()=>{
   for(const bad of [null,{},[],questions.slice(1),[...questions,questions[0]],Array(5)])
     assert.throws(()=>validateQuiz(bad));
-  for(const patch of [{line:"없음"},{line:"□ 두 □"},{reference:" "},{who:" "},{answers:["하나"]},
-    {answers:["같은"," 같은 "]},{correct:2},{correct:"0"},{answers:["가".repeat(7),"나"]},{line:"□"+"가".repeat(36)}]){
+  for(const patch of [{line:"없음"},{line:"□ □"},{line:"여기"+"□".repeat(7)},{reference:" "},{who:" "},{answers:["하나"]},
+    {answers:["같은"," 같은 "]},{correct:2},{correct:"0"},{answers:["가".repeat(7),"나"]},{line:"□"+"가".repeat(120)}]){
     const items=structuredClone(questions);Object.assign(items[1],patch);
     assert.throws(()=>validateQuiz(items),/2번/);
   }
@@ -74,6 +74,25 @@ test("Only compatible five-question sets are accepted and each run owns a snapsh
   assert.equal(g.questions[0].answers[1],"문제");
   g.retry();assert.equal(g.questions[0].correct,1);assert.equal(g.practice,"lower");
   g.begin();assert.deepEqual(g.questions,questions);
+});
+
+test("Shared blanks use one answer, one score and at most one penalty under a saved length limit",()=>{
+  const set=structuredClone(questions);
+  for(const n of [36,60,90,120]){
+    set[0].line=("가".repeat(n/6-1)+"□").repeat(6);
+    assert.equal(validateQuiz(set,n)[0].line.length,n);
+    set[0].line+="나";
+    assert.throws(()=>validateQuiz(set,n),/1번/);
+  }
+  set[0].line="□께서 지켜 주셨고\n□의 이름으로 나아갔다.";
+  assert.equal(validateQuiz(set)[0].line,"□께서 지켜 주셨고 □의 이름으로 나아갔다.");
+  assert.throws(()=>validateQuiz(set,125));
+  set[0].answers=["하나님","다윗"];
+  for(const hand of [0,1]){
+    const g=new Journey();g.begin(set);practice(g);
+    tick(g,.7,{hand});tick(g,2);
+    assert.deepEqual([g.index,g.score,g.life],[1,1-hand,3-hand]);
+  }
 });
 
 test("Stage retries clear hazards and beats without losing completed stages, new participant starts clean",()=>{

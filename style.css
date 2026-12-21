@@ -1,7 +1,7 @@
 *{box-sizing:border-box} [hidden]{display:none!important}
 :root{font-family:"Malgun Gothic","맑은 고딕",system-ui,sans-serif;color:#f9f2df;background:#10182a}
 body{margin:0;min-height:100dvh;display:grid;place-items:center}
-button{font:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #ffcf67;outline-offset:3px}
+button{font:inherit;cursor:pointer}button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #ffcf67;outline-offset:3px}
 #board{width:min(100vw,177.78dvh);aspect-ratio:16/9;position:relative;isolation:isolate;overflow:hidden;background:#1d2b46;container-type:inline-size;box-shadow:0 12px 64px #060c1d}
 header{height:8.9%;display:flex;align-items:center;gap:1.5cqw;padding:0 3.2cqw;background:#192744;position:relative;z-index:3;border-bottom:1px solid #a48954}
 .brand,.headinfo,nav,.startrow,.panelbtns,.chapterlist,.calrow,.series{display:flex;align-items:center}
@@ -73,9 +73,17 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 #quizFields fieldset{display:grid;grid-template-columns:2.6cqw 1.8fr 1fr 3fr 1fr 1fr 7.2cqw;align-items:center;gap:.8cqw;border:0;border-bottom:1px solid #c8bb9e;padding:0 0 .7cqw;margin:0;min-width:0}
 #quizFields legend{float:left;color:#86572c;font-weight:bold;font-size:1.28cqw;padding:0}
 #quizFields label{display:block;font-weight:600;font-size:1cqw;min-width:0;position:relative;line-height:1.55}
-#quizFields input,#quizFields select{display:block;width:100%;font:inherit;font-size:1.08cqw;font-weight:500;padding:.36cqw .55cqw;border:1px solid #a29b8a;border-radius:.25cqw;background:#fffdf7;color:#152844;height:2.65cqw}
-#quizFields input[name=line]{padding-right:4.8cqw}
-#quizFields label .secondary{position:absolute;right:.25cqw;bottom:.3cqw;font-size:.95cqw;padding:.28cqw .45cqw;line-height:1.35}
+#quizFields input,#quizFields select,#quizFields textarea{display:block;width:100%;font:inherit;font-size:1.08cqw;font-weight:500;padding:.36cqw .55cqw;border:1px solid #a29b8a;border-radius:.25cqw;background:#fffdf7;color:#152844;height:2.65cqw}
+#quizFields textarea{resize:vertical;min-height:3.42cqw;height:3.42cqw;line-height:1.28;padding:.24cqw .52cqw;font-size:1.04cqw}
+#quizFields label:focus-within textarea{height:5.8cqw}
+#quizFields .lineCount{position:absolute;right:5.4cqw;top:0;color:#396859;font-size:.94cqw;line-height:1.55cqw}
+#quizFields .lineCount.invalid{color:#a43121}
+#quizForm .settingIntro{align-items:center;margin-bottom:.4cqw}
+#quizForm .settingIntro label{margin-left:auto;white-space:nowrap;font-weight:700}
+#lineLimit{font:inherit;border:1px solid #a29b8a;border-radius:.32cqw;padding:.32cqw .75cqw;color:#192744;background:#fffdf7}
+#quizFields fieldset{grid-template-columns:2.6cqw 1.5fr 1fr 3.8fr 1fr 1fr 7.2cqw;gap:.72cqw;padding-bottom:.53cqw}
+#quizFields fieldset:focus-within{background:#fff9eb}
+#quizFields label .secondary{position:absolute;right:0;top:-.2cqw;font-size:.91cqw;padding:.05cqw .56cqw;line-height:1.37}
 .settingsActions{margin-top:.9cqw;min-height:3.6cqw;color:#255844;font-weight:bold}
 .settingsActions span{max-height:4cqw;overflow:auto;overflow-wrap:anywhere}
 #musicPage .settingIntro{display:block}
@@ -113,7 +121,11 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 .quiz .copy strong{font-size:3.65cqw;line-height:1.25;letter-spacing:-.06em;margin:1.1cqw 0;word-break:keep-all;text-wrap:balance}
 .quiz .copy strong.medium{font-size:3.05cqw}
 .quiz .copy strong.wide{font-size:2.52cqw}
-.quiz .copy mark{color:#75330f;background:#ffda73;padding:0 .12em;border-radius:.12em}
+.quiz .copy:has(.passage){width:52cqw;left:50%;padding:1.25cqw 1.6cqw}
+.quiz .copy strong.passage{font-size:2.32cqw;line-height:1.33;word-break:normal;margin:.8cqw 0;overflow-wrap:anywhere}
+.quiz .copy strong.passage.long{font-size:2.08cqw}
+.quiz .copy strong.passage.longest{font-size:1.85cqw}
+.quiz .copy mark{white-space:nowrap;color:#75330f;background:#ffda73;padding:0 .12em;border-radius:.12em}
 .quiz .copy p{font-size:1.45cqw;color:#653b26;font-weight:700;line-height:1.4;text-wrap:balance;word-break:keep-all}
 .quiz #skipPractice{margin-top:.52cqw;border-color:#895125}
 .quiz #dock{padding:.89cqw 2.7cqw 1.3cqw;background:#17243d;border-top:.28cqw solid #e7b55a}
@@ -138,3 +150,6 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 #transition span{flex:1;overflow:hidden;height:.74cqw;border-radius:1cqw;background:#e1d6c2}
 #timebar{display:block;height:100%;transform-origin:left center;background:linear-gradient(90deg,#a94c22,#e59726)}
 #overlay:has(#transition:not([hidden])) .panelbtns button:last-child{margin-left:auto}
+
+#voiceNotice{color:#e1e9f4;font-size:.94cqw}
+#home[hidden]~#foot #voiceNotice,#overlay:not([hidden])~#foot #voiceNotice{display:none}

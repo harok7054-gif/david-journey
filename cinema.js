@@ -407,8 +407,6 @@ function title(c,stage,t){
   c.fillStyle=color;c.fillRect(0,154,49,4);
   c.font="bold 24px 'Malgun Gothic',sans-serif";c.fillText(who.place,66,164);
   c.font="900 39px 'Malgun Gothic',sans-serif";c.fillStyle="#fff6db";c.fillText(who.name,0,225);
-  const x=c.measureText(who.name).width;
-  c.font="bold 17px 'Malgun Gothic',sans-serif";c.fillStyle="#efdfcf";c.fillText("·  AI 합성 음성",x+15,222);
   for(const [i,line] of (last?who.last:who.first).entries()){
     c.save();
     const b=out((t-reveal-.085*i)/.17);

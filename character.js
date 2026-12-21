@@ -66,6 +66,78 @@ export function rig(stage,move,live,aspect=1,seated=false,keyboard={},score=0){
   j[0]=point(neck.x+v.x/l*len,neck.y+v.y/l*len);
   return j;
 }
+// One stride per distance covered. Both keyboard motion and the smoothed
+// camera pose enter here, before the same joints go to the renderer and game.
+const stride=174;
+function bentKnee(hip,foot,dir){
+  const dx=foot.x-hip.x,dy=foot.y-hip.y,len=Math.max(1,Math.hypot(dx,dy));
+  const reach=clamp((len*len+62*62-40*40)/(2*len),0,62);
+  const bend=Math.sqrt(Math.max(0,62*62-reach*reach))*dir;
+  return point(hip.x+(dx*reach+dy*bend)/len,hip.y+(dy*reach-dx*bend)/len);
+}
+export class DodgeMotion {
+  constructor(){this.reset();}
+  reset(){this.x=null;this.speed=0;this.turn=0;this.phase=0;}
+  apply(j,dt,controls={},live=false){
+    const hip=mid(j,11,12),neck=mid(j,5,6);
+    const dx=this.x==null?0:hip.x-this.x;
+    this.x=hip.x;
+    if(dt<=0)return j;
+    // A single noisy camera sample may move a marker, but should not flip the sprite.
+    const velocity=clamp(dx/dt,-750,750);
+    const smooth=1-Math.exp(-dt/.047);
+    this.speed+=(velocity-this.speed)*smooth;
+    const speed=live?this.speed:velocity;
+    const walking=Math.abs(speed)>(live?44:8);
+    const target=walking?Math.sign(speed)*clamp(.45+Math.abs(speed)/345,0,1):0;
+    const rate=target?14:8;
+    this.turn+=clamp(target-this.turn,-rate*dt,rate*dt);
+    if(walking)this.phase=(this.phase+Math.min(Math.abs(dx),dt*750)/stride)%1;
+    const amount=Math.abs(this.turn),dir=Math.sign(this.turn);
+    if(amount<.005)return j;
+    const phase=this.phase,beat=Math.sin(phase*4*Math.PI);
+    const dip=amount*(7+beat*4);
+    // Lean into the step without changing the player's lateral position.
+    const tilt=clamp((neck.x-hip.x)*.28,-9,9)+dir*13;
+    const center=point(hip.x+tilt,hip.y+dip-77);
+    const head=point(center.x+dir*11,center.y-49);
+    j[0]=mix(j[0],head,amount);
+    const reaches=[];
+    for(let k=0;k<2;k++){
+      const side=k?1:-1;
+      const u=(phase+k*.5)%1;
+      // A planted sandal travels backwards relative to the hips at exactly
+      // ground speed. The other foot lifts and swings through for the next step.
+      const stance=.43,flight=clamp((u-stance)/(1-stance),0,1);
+      const run=u<stance?.5-u/stance:-.5+.5*(1-Math.cos(Math.PI*flight));
+      const lift=Math.sin(Math.PI*flight);
+      const foot=point(hip.x+dir*stride*stance*run+side*4,490-30*lift);
+      const pivot=point(hip.x+side*5,hip.y+dip);
+      const knee=bentKnee(pivot,foot,dir);
+      const legWeight=live && !controls.seated && j[15+k].y<hip.y+65 ? 0 : amount;
+      j[11+k]=mix(j[11+k],pivot,amount);
+      j[13+k]=mix(j[13+k],knee,legWeight);
+      j[15+k]=mix(j[15+k],foot,legWeight);
+      const shoulder=j[5+k],elbow=j[7+k],hand=j[9+k];
+      const raised=live ? hand.y<shoulder.y+39 || Math.abs(hand.x-shoulder.x)>38 :
+        !!controls[k?"right":"left"];
+      reaches.push(raised);
+      const root=point(center.x+side*6,center.y+side*3);
+      j[5+k]=mix(shoulder,root,amount);
+      // Deliberate reaches always win, including the instant a heart is caught.
+      if(raised)continue;
+      const swing=-Math.cos(2*Math.PI*(u+.035));
+      const angle=.96*swing-.23,fore=.56*swing+1.05;
+      const bend=point(root.x+dir*Math.sin(angle)*39,root.y+Math.cos(angle)*39);
+      const palm=point(bend.x+dir*Math.sin(fore)*39,bend.y+Math.cos(fore)*39);
+      j[7+k]=mix(elbow,bend,amount);
+      j[9+k]=mix(hand,palm,amount);
+    }
+    j.travel={dir,amount,phase,reaches};
+    return j;
+  }
+}
+
 // Animate a second, independent David as a mirror-facing dance teacher.
 // The planted foot stays still. Opposite shoulders and hips counterbalance each other.
 export function danceRig(move,side,amount,center=866,seated=false){
@@ -144,9 +216,80 @@ function cutout(sheet,rect){
   }
   ctx.putImageData(im,0,0);return canvas;
 }
+// Side view of David on the run. The profile and sandal come from the same
+// character sheet as the front view. The mantle trails behind the shoulders.
+function runningDavid(c,actor,j,hip,axial){
+  const {dir,phase,amount,reaches}=j.travel;
+  const far=dir===1?1:0,near=1-far,outline="#231c26";
+  const swing=Math.sin(4*Math.PI*phase);
+  const p=point;
+  function path(vertices,fill,width=2){poly(c,vertices.map(([x,y])=>p(x,y)),fill,outline,width);}
+  function segment(a,b,r,color){
+    stroke(c,a,b,r+4,outline);
+    stroke(c,a,b,r,color);
+  }
+  function leg(k){
+    const a=j[11+k],b=j[13+k],d=j[15+k],front=k===near;
+    segment(a,b,21,front?"#f6c795":"#c48b66");
+    segment(b,d,15,front?"#f8edd2":"#c5ae94");
+    const angle=Math.atan2(b.x-d.x,d.y-b.y);
+    c.save();c.translate(d.x,d.y);c.rotate(angle);
+    const length=distance(b,d);
+    for(let i=1;i<=4;i++){
+      const y=-length*i/5;
+      stroke(c,p(-7,y-2),p(7,y+2),1.4,"#917460");
+    }
+    c.restore();
+    c.save();c.translate(d.x,d.y);
+    c.rotate(dir*clamp((490-d.y)/56,0,.57));
+    c.scale(-dir*.63,.64);
+    c.drawImage(actor.profileShoe,-68,-15);
+    c.restore();
+  }
+  function arm(k){
+    const a=j[5+k],b=j[7+k],d=j[9+k],skin=k===near?"#ffd5a1":"#dea577";
+    segment(a,b,17,skin);
+    segment(a,mix(a,b,.53),24,k===near?"#f49553":"#c66b43");
+    segment(b,d,14,skin);
+    segment(mix(b,d,.54),mix(b,d,.77),15,"#895336");
+    c.save();c.translate(d.x,d.y);c.rotate(Math.atan2(d.y-b.y,d.x-b.x)-Math.PI/2);
+    c.scale(.5,.5);
+    const r=actor.handRects[k];
+    c.drawImage(actor.hands[k],r[0]-(k?362:207),r[1]-365);c.restore();
+  }
+  c.save();c.translate(hip.x,hip.y);c.rotate(axial);c.scale(-dir,1);
+  const tail=59+24*amount+5*swing;
+  path([[-11,-90],[22,-88],[38,-64],[tail-7,-26],[tail,29+5*swing],[tail-14,25],[tail-22,39],[23,24],[2,-6]],"#344a7e");
+  path([[15,-78],[35,-60],[tail-8,12],[44,-3]],"#566da0",1);
+  for(const y of [0,7])stroke(c,p(tail-27,-16+y),p(tail-2,1+y),3.5,"#f8e3b7");
+  c.restore();
+  leg(far);leg(near);
+  if(!reaches[far])arm(far);
+  c.save();c.translate(hip.x,hip.y);c.rotate(axial);c.scale(-dir,1);
+  path([[-23,-43],[19,-39],[31,40+swing*3],[14,43],[-5,40],[-35,41]],"#ed9456");
+  path([[0,-4],[19,-4],[29,40],[15,39]],"#cc6a40",1);
+  stroke(c,p(-13,3),p(-19,31),1.6,"#b8623d");
+  path([[-18,-88],[17,-84],[23,-52],[20,-23],[28,2],[-27,1],[-24,-45],[-30,-61]],"#945d3c");
+  path([[-24,-52],[-12,-63],[-5,-11],[-23,-6]],"#ae7549",1);
+  for(const y of [-43,-26]){
+    path([[-26,y],[21,y-1],[21,y+6],[-27,y+7]],"#533527",1.4);
+    path([[-26,y-2],[-18,y-2],[-18,y+8],[-26,y+8]],"#efb94e",1.5);
+  }
+  path([[-19,-104],[14,-104],[14,-83],[-16,-80]],"#ffd0a1");
+  path([[-31,-62],[-24,-78],[-5,-95],[24,-88],[40,-72],[30,-63],[5,-75],[-15,-68],[-30,-55]],"#50699c");
+  stroke(c,p(-19,-77),p(0,-87),3,"#809acc");
+  c.restore();
+  if(reaches[far])arm(far);
+  arm(near);
+  c.save();c.translate(j[0].x,j[0].y);c.rotate(axial*.6-dir*.055);c.scale(-dir*.68,.68);
+  c.drawImage(actor.profile,-63,-53);c.restore();
+}
+
 export class Character {
   constructor(sheet){
     this.sheet=sheet;this.heads=forms.map(f=>cutout(sheet,f.head));
+    this.profile=cutout(sheet,[516,553,649,647]);
+    this.profileShoe=cutout(sheet,[524,929,620,981]);
     this.handRects=[[191,362,227,413],[344,359,380,413]];
     this.hands=this.handRects.map(r=>cutout(sheet,r));
     this.shoeRects=[[200,492,265,537],[305,492,372,537]];
@@ -166,6 +309,11 @@ export class Character {
     };
     c.save();
     c.fillStyle="rgba(42,34,48,.24)";c.beginPath();c.ellipse(hip.x,Math.min(525,Math.max(j[15].y,j[16].y)+14),55,7,0,0,2*Math.PI);c.fill();
+    if(stage===1 && j.travel?.amount>=.46){
+      runningDavid(c,this,j,hip,axial);
+      c.restore();
+      return;
+    }
     function aligned(fn){c.save();c.translate(hip.x,hip.y);c.rotate(axial);c.scale(s,s);c.translate(-srcHip.x,-srcHip.y);fn();c.restore();}
     if(stage===1 || (stage===2 && beats<8))aligned(()=>{
       const drift=stage===2?beats*7+Math.sin(clock*5)*(beats+2):8;

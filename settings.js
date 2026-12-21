@@ -1,4 +1,4 @@
-import {questions,quizLimits,validateQuiz} from "./engine.js";
+import {questions,quizLimits,lineLimits,validateQuiz} from "./engine.js";
 import {TrackStore} from "./music.js";
 
 const $=id=>document.getElementById(id);
@@ -12,7 +12,8 @@ function button(text,click){
   el.type="button";el.className="secondary";el.textContent=text;el.onclick=click;
   return el;
 }
-function fillQuiz(quiz){
+function fillQuiz(quiz,limit){
+  $("lineLimit").value=String(limit);
   $("quizFields").replaceChildren(...quiz.map((q,i)=>{
     const row=document.createElement("fieldset");
     const index=document.createElement("legend");
@@ -22,7 +23,7 @@ function fillQuiz(quiz){
     for(const [name,label] of columns){
       const wrap=document.createElement("label");
       wrap.textContent=label;
-      const input=document.createElement(name==="correct"?"select":"input");
+      const input=document.createElement(name==="correct"?"select":name==="line"?"textarea":"input");
       if(name==="correct")input.append(new Option("왼쪽","0"),new Option("오른쪽","1"));
       else{
         input.maxLength=quizLimits[name]??quizLimits.answer;
@@ -32,29 +33,44 @@ function fillQuiz(quiz){
       input.setAttribute("aria-label",(i+1)+"번 "+label);
       wrap.append(input);
       if(name==="line"){
+        const count=document.createElement("span");
+        count.className="lineCount";
+        const refresh=()=>{
+          const size=Number($("lineLimit").value);
+          const total=input.value.split("□").length-1;
+          count.textContent=input.value.length+"/"+size+"자 · "+(total>1?"공동 빈칸 ":"빈칸 ")+total+"개";
+          count.classList.toggle("invalid",input.value.length>size || total>quizLimits.blanks);
+          // Lowering the limit must never truncate the text already typed.
+          input.maxLength=Math.max(input.value.length,size);
+        };
         const insert=button("□ 넣기",()=>{
-          if(input.value.includes("□") || input.value.length>=input.maxLength){
-            $("quizStatus").textContent=(i+1)+"번 · 빈칸은 하나만, 문장은 36자까지 가능합니다.";
+          const {selectionStart:start,selectionEnd:end,value}=input;
+          const next=value.slice(0,start)+"□"+value.slice(end);
+          if(next.split("□").length-1>quizLimits.blanks || next.length>Number($("lineLimit").value)){
+            $("quizStatus").textContent=(i+1)+"번 · 빈칸은 6개, 문장은 "+$("lineLimit").value+"자까지입니다. 단어를 선택하면 빈칸으로 바꿀 수 있습니다.";
             return;
           }
-          input.setRangeText("□",input.selectionStart,input.selectionEnd,"end");
+          input.setRangeText("□",start,end,"end");
           input.focus();
           input.dispatchEvent(new Event("input",{bubbles:true}));
         });
-        insert.setAttribute("aria-label",(i+1)+"번 빈칸 넣기");
-        wrap.append(insert);
+        input.oninput=refresh;
+        insert.setAttribute("aria-label",(i+1)+"번 공동 빈칸 넣기");
+        insert.title="커서에 빈칸을 넣거나 선택한 단어를 빈칸으로 바꿉니다.";
+        wrap.append(count,insert);
+        refresh();
       }
       row.append(wrap);
     }
     return row;
   }));
 }
-function readQuiz(){
+function readQuiz(limit){
   return validateQuiz([...$("quizFields").children].map(row=>{
     const read=name=>row.elements.namedItem(name).value;
     return {reference:read("reference"),who:read("who"),line:read("line"),
       answers:[read("left"),read("right")],correct:parseInt(read("correct"),10)};
-  }));
+  }),limit);
 }
 
 async function manual(){
@@ -81,12 +97,19 @@ export class Settings {
   constructor(onClose){
     this.store=new TrackStore();
     this.quiz=questions;
+    this.limit=quizLimits.line;
+    $("lineLimit").replaceChildren(...lineLimits.map(n=>new Option(n+"자",n)));
+    $("lineLimit").onchange=()=>{
+      for(const line of $("quizFields").querySelectorAll("textarea"))line.oninput();
+    };
     this.dirty=false;
     this.busy=false;
     this.quizNotice="변경한 문제는 저장 후 다음 게임부터 적용합니다.";
     try{
       const saved=localStorage.getItem(quizKey);
       if(saved)this.quiz=validateQuiz(JSON.parse(saved));
+      const size=Number(localStorage.getItem(quizKey+"-limit"));
+      if(lineLimits.includes(size) && this.quiz.every(q=>q.line.length<=size))this.limit=size;
     }catch{this.quizNotice="저장한 문제를 읽을 수 없어 기본 문제로 시작합니다. 내용을 확인하고 다시 저장하세요.";}
     $("quizForm").oninput=()=>{
       this.dirty=true;
@@ -94,7 +117,8 @@ export class Settings {
     };
     $("quizForm").onsubmit=e=>{
       e.preventDefault();
-      try{this.save(readQuiz());}
+      const limit=Number($("lineLimit").value);
+      try{this.save(readQuiz(limit),limit);}
       catch(error){$("quizStatus").textContent=error.message;}
     };
     $("defaults").onclick=()=>{
@@ -131,7 +155,7 @@ export class Settings {
   open(){
     $("settings").hidden=false;
     this.dirty=false;
-    fillQuiz(this.quiz);
+    fillQuiz(this.quiz,this.limit);
     $("quizStatus").textContent=this.quizNotice;
     this.renderTracks();
     this.show("quizPage");
@@ -147,15 +171,17 @@ export class Settings {
     if(page==="manualPage")manual();
     if(page==="musicPage" && !this.busy)this.musicNotice("미리듣기는 게임 소리 설정과 별개입니다.");
   }
-  save(quiz){
+  save(quiz,limit=quizLimits.line){
     try{
       localStorage.setItem(quizKey,JSON.stringify(quiz));
+      localStorage.setItem(quizKey+"-limit",String(limit));
       this.quizNotice="5문제 저장 완료 · 다음 게임부터 적용합니다.";
     }catch{
       this.quizNotice="저장 불가 · 이 탭에서만 적용됩니다. 새로 고치면 변경이 사라집니다.";
     }
     this.quiz=quiz;this.dirty=false;
-    fillQuiz(quiz);
+    this.limit=limit;
+    fillQuiz(quiz,limit);
     $("quizStatus").textContent=this.quizNotice;
   }
   pick(id){

@@ -115,10 +115,24 @@ def settings(p):
     expect(p.locator("#manualPage")).to_contain_text("개장 전 리허설")
     p.click("[data-page=quizPage]")
     first = p.locator("fieldset").first
-    first.locator("[name=line]").fill("새 문제")
+    field=first.locator("[name=line]")
+    limit=p.locator("#lineLimit")
+    expect(limit).to_have_value("120")
+    field.fill("가"*42+"□")
+    limit.select_option("36")
+    p.click("#quizForm .primary")
+    expect(p.locator("#quizStatus")).to_contain_text("36자")
+    expect(field).to_have_value("가"*42+"□")
+    limit.select_option("90")
+    field.fill("새 문제")
     p.click("#quizForm .primary")
     expect(p.locator("#quizStatus")).to_contain_text("빈칸")
     first.locator("button").click()
+    expect(field).to_have_value("새 문제□")
+    field.fill("새 문제□ 같은 답 또")
+    field.evaluate("e=>e.setSelectionRange(e.value.length-1,e.value.length)")
+    first.locator("button").click()
+    expect(first.locator(".lineCount")).to_contain_text("공동 빈칸 2개")
     first.locator("[name=reference]").fill("테스트 123")
     first.locator("[name=who]").fill("운영자")
     first.locator("[name=left]").fill("왼쪽보기")
@@ -150,7 +164,8 @@ def settings(p):
     assert p.locator("#previewSong").evaluate("a=>a.paused && !a.hasAttribute('src')")
     p.reload()
     p.click("#admin")
-    expect(first.locator("[name=line]")).to_have_value("새 문제□")
+    expect(field).to_have_value("새 문제□ 같은 답 □")
+    expect(limit).to_have_value("90")
     p.click("[data-page=musicPage]")
     expect(p.locator("#trackCount")).to_contain_text("활성 2 / 2")
     p.click("#backHome")
@@ -169,7 +184,9 @@ def keyboard_game(p):
         p.locator("#panelbtns").get_by_text(name).click()
 
     shot(p,"home")
+    expect(p.locator("#voiceNotice")).to_be_visible()
     p.click("#keyboard")
+    expect(p.locator("#voiceNotice")).to_be_hidden()
     advance(.3)
     expect(p.locator("#audio")).to_have_text("소리 켜짐")
     p.wait_for_function("[5,18,24,30].every(seconds => decoded.includes(seconds))", timeout=10000)
@@ -192,9 +209,11 @@ def keyboard_game(p):
     expect(p.locator("#hint")).to_contain_text("12초")
     expect(p.locator("#reference")).to_contain_text("테스트 123")
     expect(p.locator("#choice1 b")).to_have_text("오른쪽보기")
-    for key in ["Right","Right","Left","Right","Left"]:
+    expect(p.locator("#prompt mark")).to_have_text(["□","□"])
+    for i,key in enumerate(["Right","Right","Left","Right","Left"]):
         hold("Arrow"+key,.7)
         expect(p.locator("#hint")).to_have_text("정답이에요.")
+        if i==0:expect(p.locator("#prompt mark")).to_have_text(["오른쪽보기"]*2)
         advance(1.8)
     expect(p.locator("#panelTitle")).to_have_text("사울의 창 피하기")
     expect(p.locator("#remaining")).to_have_text("5초 뒤 자동 시작")
@@ -215,6 +234,7 @@ def keyboard_game(p):
     expect(p.locator("#shout")).to_be_hidden()
     advance(.55)
     expect(p.locator("#shout")).to_be_visible()
+    expect(p.locator("#shout small")).to_have_text("사울")
     words=["내 창을 받아라","네이놈 다윗","감히 또 피해?","죽어라 다윗!"]
     line=p.locator("#shout").evaluate("e=>e.lastElementChild.textContent")
     assert p.evaluate("played.filter(x=>x.duration===18).at(-1).offset")==10+2*words.index(line)
@@ -288,6 +308,7 @@ def keyboard_game(p):
     action("다음 참가자")
     p.click("#admin")
     p.click("#defaults")
+    expect(p.locator("#lineLimit")).to_have_value("120")
     expect(p.locator("fieldset").first.locator("[name=line]")).to_have_value("네가 나를 □로 여기고")
     p.click("#backHome")
     p.click("#keyboard")
@@ -411,7 +432,7 @@ def unavailable_audio(p):
     p.set_viewport_size({"width":960,"height":540})
     p.click("#admin")
     row=p.locator("fieldset").first
-    row.locator("[name=line]").fill("가"*18+"□"+"나"*17)
+    row.locator("[name=line]").fill(("가"*19+"□")*6)
     row.locator("[name=who]").fill("다"*10)
     row.locator("[name=reference]").fill("라"*22)
     row.locator("[name=left]").fill("왼쪽선택보기")
@@ -427,9 +448,11 @@ def unavailable_audio(p):
     elapsed=p.evaluate("performance.now()")-start
     assert 4600 < elapsed < 9000,elapsed
     expect(p.locator("#hint")).to_contain_text("12초")
+    expect(p.locator("#prompt mark")).to_have_text(["□"]*6)
     for selector in ["#prompt","#reference","#choice0","#choice1"]:
         assert p.locator(selector).evaluate("e=>e.scrollWidth<=e.clientWidth+1"),selector
     p.click("#choice0")
+    expect(p.locator("#prompt mark")).to_have_text(["왼쪽선택보기"]*6)
     expect(p.locator("#hint")).to_have_text("정답이에요.")
     assert p.evaluate("""() => {
       const rect=selector=>document.querySelector(selector).getBoundingClientRect();

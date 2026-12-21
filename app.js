@@ -1,7 +1,7 @@
 import {Journey,chapters,clamp,danceCue,phaseAt,waves} from "./engine.js";
 import {Settings} from "./settings.js";
 import {DancePlayer} from "./music.js";
-import {Character,rig,danceRig} from "./character.js";
+import {Character,rig,danceRig,DodgeMotion} from "./character.js";
 import {Drama,Soundtrack,Intermission,scenes} from "./drama.js";
 import {drawIntro} from "./cinema.js";
 import {Scene} from "./scene.js";
@@ -12,6 +12,7 @@ import {PlayerLock} from "./tracking.js";
 const $=id=>document.getElementById(id);
 const drama=new Drama(),score=new Soundtrack(),countdown=new Intermission();
 let filmFrame=-1;
+const strideMotion=new DodgeMotion();
 const filmContext=$("filmCanvas").getContext("2d");
 const keys=new Set(),game=new Journey(),neutral={hand:-1,move:0,dance:0};
 let mode="key",screen="home",dialog="",scene,prev=performance.now(),rendered="",keyMove=0,tracker=null,live=null,base=null;
@@ -72,7 +73,7 @@ function home(){
   $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
   $("calStats").textContent="";stats=null;
   vision.stop();screen="home";mode="key";winDelay=0;game.begin();base=null;live=null;tracker=null;keyMove=0;missing=false;
-  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3.4";
+  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3.5";
   $("footerLeft").textContent="영적 황제, 다윗";$("footerRight").textContent="세계로교회 크리스마스";$("toast").textContent="";
 }
 function newSession(){
@@ -90,6 +91,7 @@ function beginKey(retain=false){
   play();note("키보드 모드 · 화면 아래 안내를 따라 하세요.",2);
 }
 function play(){
+  strideMotion.reset();
   game.seated=mode==="cam" && tracker.seated;
   $("admin").hidden=true;$("toast").textContent="";toastUntil=0;
   screen="play";closePanel();$("home").hidden=true;$("playarea").hidden=false;$("pause").hidden=false;
@@ -266,11 +268,31 @@ function trackingPause(){
   }
   if(gap>tracker.frameWindow && !missing)missing="missing";
   if(!missing)return false;
-  if(game.stage!==0)game.resetInput();
+  if(game.stage!==0){game.resetInput();strideMotion.reset();}
   else if(gap>tracker.frameWindow)game.clearGesture();
   const msg=missing==="returning"?"참가자를 확인하고 있어요.":"인식 대기 · 원래 위치로 돌아와 주세요.";
   $("toast").textContent=msg+"　P 진행자 메뉴";
   return true;
+}
+let displayedQuestion,displayedSolution;
+function displayPrompt(q,feedback){
+  // The hold gauge updates many times per second. Only reflow a long
+  // question when it or its solution changes.
+  if(q===displayedQuestion && feedback===displayedSolution)return;
+  displayedQuestion=q;displayedSolution=feedback;
+  const prompt=$("prompt"),parts=q.line.split("□");
+  const content=document.createDocumentFragment();
+  content.append("“"+parts[0]);
+  for(const part of parts.slice(1)){
+    const gap=document.createElement("mark");
+    gap.textContent=feedback?q.answers[q.correct]:"□";
+    content.append(gap,part);
+  }
+  content.append("”");
+  prompt.replaceChildren(content);
+  const size=prompt.textContent.length;
+  prompt.className=size>117?"passage longest":size>86?"passage long":size>45?"passage":size>27?"wide":size>15?"medium":"";
+  $("reference").textContent=q.reference+"　·　"+q.who+"　|　"+(feedback?"정답 풀이":parts.length>2?"빈칸 "+(parts.length-1)+"곳에 같은 답":"말씀 퀴즈");
 }
 function updateHud(){
   const st=game.stage,q=game.questions[game.index],fb=game.feedback;
@@ -287,19 +309,14 @@ function updateHud(){
     const cam=mode==="cam",lower=cam?"양손을 어깨 아래로 내려 주세요.":"양쪽 방향키에서 손을 떼세요.";
     const select=cam?"한쪽 손만 어깨 위로 0.6초 드세요.":"← 또는 → 방향키를 0.6초 누르세요.";
     if(game.practice){
+      displayedQuestion=null;
       $("reference").textContent="선택 연습　·　시간과 하트가 줄지 않아요";
       $("prompt").textContent=cam?"한쪽 손을 들어요!":"방향키를 눌러요!";
       $("prompt").className="";
       $("hint").textContent=game.practice==="release"?"연습 성공! "+lower:
         game.release?lower:select+" 노란색이 가득 차면 성공!";
     }else{
-      $("reference").textContent=q.reference+"　·　"+q.who+"　|　"+(fb?"정답 풀이":"말씀 퀴즈");
-      const prompt=$("prompt"),parts=q.line.split("□");
-      const gap=document.createElement("mark");
-      gap.textContent=fb?q.answers[q.correct]:"□";
-      prompt.replaceChildren("“"+parts[0],gap,parts[1]+"”");
-      const size=prompt.textContent.length;
-      prompt.className=size>27?"wide":size>15?"medium":"";
+      displayPrompt(q,fb);
       $("hint").textContent=fb?(fb.ok?"정답이에요.":(fb.side===-1?"시간 초과":"오답")+" · 하트 −1　정답은 "+q.answers[q.correct]+"입니다."):
         game.release?lower+"　시간 정지":select+"　"+Math.max(0,Math.ceil(12-game.questionTime))+"초";
     }
@@ -451,6 +468,7 @@ function step(now){
     const j=game.stage===2 && mode==="key" && input.dance
       ? danceRig(danceCue(game.beats).move,input.dance,1,372)
       : rig(game.stage,input.move,pose,vision.aspect||1,game.seated,input,game.score);
+    if(game.stage===1)strideMotion.apply(j,dt,input,!!pose);
     const practicing=game.practice;
     drama.step(dt);
     game.tick(dt,input,j);

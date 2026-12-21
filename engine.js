@@ -6,8 +6,10 @@ export const questions = [
   {reference:"사무엘상 17장 46절", who:"다윗", line:"너를 내 □에 넘기시리니", answers:["발","손"], correct:1},
   {reference:"사무엘상 17장 47절", who:"다윗", line:"전쟁은 □께 속한 것인즉", answers:["여호와","사울"], correct:0}
 ];
-export const quizLimits={reference:22,who:10,line:36,answer:6};
-export function validateQuiz(items){
+export const lineLimits=[36,60,90,120];
+export const quizLimits={reference:22,who:10,line:lineLimits.at(-1),answer:6,blanks:6};
+export function validateQuiz(items,limit=quizLimits.line){
+  if(!lineLimits.includes(limit))throw Error("문제 최대 길이를 선택하세요.");
   if(!Array.isArray(items) || items.length!==questions.length)throw Error("문제는 5개가 필요합니다.");
   return Array.from(items,(q,i)=>{
     const invalid=msg=>{throw Error((i+1)+"번 · "+msg);};
@@ -18,8 +20,11 @@ export function validateQuiz(items){
       return clean;
     };
     const reference=field(q?.reference,"reference","출처"),who=field(q.who,"who","말한 사람");
-    const line=field(q.line,"line","문제");
-    if(line.split("□").length!==2 || line==="□")invalid("문장 안에 빈칸 □를 한 개 넣으세요.");
+    const line=field(typeof q.line==="string"?q.line.replace(/\r?\n/g," "):q.line,"line","문제");
+    if(line.length>limit)invalid("문장이 "+limit+"자를 넘습니다. 최대 길이를 늘리거나 문장을 줄여 주세요.");
+    const blanks=line.split("□").length-1;
+    if(!blanks || blanks>quizLimits.blanks || !line.replaceAll("□","").trim())
+      invalid("문장 안에 같은 답을 넣을 빈칸 □를 1~"+quizLimits.blanks+"개 넣으세요.");
     if(!Array.isArray(q.answers) || q.answers.length!==2 || ![0,1].includes(q.correct))
       invalid("두 보기와 정답 한 쪽을 선택하세요.");
     const answers=Array.from(q.answers,v=>field(v,"answer","보기"));
