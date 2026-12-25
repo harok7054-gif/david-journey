@@ -66,6 +66,8 @@ window.Worker = class {
     if(window.pose==='left')body[9][1]=.15;
     if(['right','stranger'].includes(window.pose))body[10][1]=.15;
     const {px,py,w,h}=m.box;
+    if(m.seated)body.length=13;
+    window.jointCount=body.length;
     const joints=body.map(([x,y])=>[px+(.5-x)*w,py+y*h,.95]);
     const person={joints,h:h*.8,confidence:.99,colors:Array(15).fill(window.pose==='stranger'?.9:.2)};
     send({type:'frame',people:[person],ms:10,frameId:m.frameId});
@@ -304,8 +306,14 @@ def keyboard_game(p):
     advance(2)
     expect(p.locator("#panelText")).to_contain_text("말씀 5 / 5")
     expect(p.locator("#panelText")).to_contain_text("선율")
+    expect(p.locator("#panelTitle")).to_have_text("축하해요!")
+    expect(p.locator("#fireworks")).to_be_visible()
+    first_frame=p.evaluate("document.querySelector('#fireworks').toDataURL().slice(-5000)")
+    advance(.45)
+    assert first_frame!=p.evaluate("document.querySelector('#fireworks').toDataURL().slice(-5000)")
     shot(p,"finish")
     action("다음 참가자")
+    expect(p.locator("#fireworks")).to_be_hidden()
     p.click("#admin")
     p.click("#defaults")
     expect(p.locator("#lineLimit")).to_have_value("120")
@@ -319,9 +327,10 @@ def recovery(p):
     def pose(name):
         p.evaluate("name=>window.pose=name",name)
     p.click("#camera")
-    p.check("#seated")
+    expect(p.locator("#seated")).to_be_checked()
     expect(p.locator("#playarea")).to_be_visible(timeout=10000)
     expect(p.locator("#footerLeft")).to_contain_text("앉은 자세")
+    assert p.evaluate("jointCount") == 13
     pose("down")
     expect(p.locator("#hint")).to_contain_text("노란색")
     p.wait_for_function("window.focusCount >= 1",timeout=2500)
@@ -460,6 +469,63 @@ def unavailable_audio(p):
     }""")
 
 
+def narration(p):
+    # Real audio decoding, source scheduling, pause/resume and controls.
+    p.click("#keyboard")
+    p.wait_for_function("decoded.filter(t=>t===30).length===2",timeout=12000)
+    p.click("#skipPractice")
+    p.click("#skipFilm")
+    p.evaluate("advance(2.8)")
+    expect(p.locator("#reader")).to_have_text("다윗이 읽어요")
+    expect(p.locator("#hint")).to_contain_text("12초")
+    assert p.evaluate("played.filter(s=>s.duration===30 && !s.loop).length===1")
+    p.keyboard.press("p")
+    p.evaluate("advance(3.5)")
+    p.keyboard.press("p")
+    p.evaluate("advance(.35)")
+    expect(p.locator("#hint")).to_contain_text("12초")
+    assert p.evaluate("played.filter(s=>s.duration===30 && !s.loop).length===2")
+    p.evaluate("advance(6)")
+    expect(p.locator("#reader")).to_have_text("다시 듣기")
+    p.click("#reader")
+    p.evaluate("advance(.3)")
+    expect(p.locator("#reader")).to_have_text("다윗이 읽어요")
+    p.click("#audio")
+    p.evaluate("advance(1.2)")
+    expect(p.locator("#reader")).to_be_hidden()
+    p.click("#audio")
+    p.evaluate("advance(.3)")
+    for i,side in enumerate([0,1,0,1,0]):
+        assert p.evaluate("played.filter(s=>s.duration===30 && !s.loop).at(-1).offset")==i*6
+        p.click("#choice"+str(side))
+        expect(p.locator("#reader")).to_be_hidden()
+        p.evaluate("advance(1.85)")
+    expect(p.locator("#transition")).to_be_visible()
+    p.get_by_text("다음 참가자",exact=True).click()
+    # Only a local Korean voice may receive the custom wording.
+    p.evaluate("""() => {
+      window.said=[];
+      Object.defineProperty(window,"speechSynthesis",{value:{
+        getVoices:()=>[{lang:'ko-KR',localService:false},{lang:'ko-KR',localService:true}],
+        speak:u=>{said.push(u.text);window.localOnly=u.voice.localService;u.onstart();},
+        cancel:()=>{window.cancelled=true}
+      }});
+      window.SpeechSynthesisUtterance=class {constructor(s){this.text=s}};
+    }""")
+    p.click("#admin")
+    p.locator("fieldset").first.locator("[name=line]").fill("함께하는 □ 다시 □")
+    p.click("#quizForm .primary")
+    p.click("#backHome")
+    p.click("#keyboard")
+    p.click("#skipPractice")
+    p.click("#skipFilm")
+    p.evaluate("advance(4.3)")
+    assert p.evaluate("said.length===1 && localOnly && said[0]==='함께하는 빈칸 다시 빈칸. 왼쪽은 개, 오른쪽은 사자!'")
+    expect(p.locator("#hint")).to_contain_text("12초")
+    p.click("#choice0")
+    assert p.evaluate("cancelled")
+
+
 def transition_controls(p):
     # A manual start must cancel the old countdown. An operator who switches
     # tabs or participants must not come back to a game already in progress.
@@ -526,6 +592,7 @@ if __name__=="__main__":
             for check,script in [
                 (workflow,FAST_CLOCK),
                 (check_model,""),
+                (narration,FAST_CLOCK),
                 (recovery,POSE_WORKER),
                 (transition_controls,FAST_CLOCK),
                 (unavailable_audio,"window.AudioContext = undefined;"),

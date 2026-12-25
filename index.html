@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="media-src 'self' blob: data:; connect-src 'self' blob: data:">
 <title>다윗의 여정 · 세계로교회 대학부</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./style.css"></head>
 <body><main id="board">
-<header><div class="brand"><i class="stripes"></i><span>세계로교회 대학부</span></div><div class="headinfo" id="headinfo">크리스마스 부스 · v3.5</div>
+<header><div class="brand"><i class="stripes"></i><span>세계로교회 대학부</span></div><div class="headinfo" id="headinfo">크리스마스 부스 · v3.6</div>
 <nav><button id="admin" hidden>관리자 설정</button><button id="audio" aria-label="소리 끄기" title="소리 전환">소리 켜짐</button><button id="pause" hidden>일시정지</button><button id="full" title="전체 화면 (F)">⛶ 전체 화면</button></nav></header>
 <section id="home">
 <div class="hero"></div><div class="intro"><div class="series"><i></i> 영적 황제, 다윗</div>
@@ -50,20 +50,31 @@
   <article id="manualPage" hidden tabindex="0"></article>
 </section>
 <section id="playarea" hidden><div id="stageview"><canvas id="world" width="1280" height="540" aria-label="밀빛 다윗을 조종하는 게임 무대"></canvas>
-<div class="stageflag"><span id="chaptercount"></span><h2 id="stagetitle"></h2></div><div class="meters"><div id="hp" aria-label="남은 하트"></div><span id="clock"></span></div><div id="shout" role="status" hidden><small>사울</small><b></b></div><div id="toast" role="status"></div></div>
+<div class="stageflag"><span id="chaptercount"></span><h2 id="stagetitle"></h2></div><div class="meters"><div id="hp" aria-label="남은 하트"></div><span id="clock"></span></div><button id="reader" type="button" hidden><i aria-hidden="true"></i><span>다시 듣기</span></button><div id="shout" role="status" hidden><small>사울</small><b></b></div><div id="toast" role="status"></div></div>
 <div id="dock"><div class="copy"><small id="reference"></small><strong id="prompt"></strong><p id="hint"></p><button type="button" id="skipPractice" class="textbtn" hidden>연습 건너뛰기</button></div><div id="answers"><button type="button" class="choice" id="choice0"><svg class="arm" viewBox="0 0 92 96" aria-hidden="true"><g stroke="#201b34" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#ffcf89" d="M22 84 13 47Q5 31 11 27Q15 25 20 35L15 15Q15 8 21 10L26 27 24 7Q25 1 31 5L34 25 35 7Q40 3 42 11L42 27 46 14Q50 10 53 16L50 41Q50 50 43 57L49 78Z"/><path d="M20 35Q24 37 27 45M42 37Q37 38 34 44" fill="none" stroke="#b9673b" stroke-width="3"/><path fill="#ffdc69" d="M16 72 50 64 54 77 19 87Z"/><path fill="#fff3ce" d="M20 86 55 77 60 95 21 99Z"/><path fill="white" d="M60 36 74 18 89 36 80 36 80 58 68 58 68 36Z"/></g></svg><small>왼손 들기</small><b></b></button><button type="button" class="choice" id="choice1"><svg class="arm" viewBox="0 0 92 96" aria-hidden="true"><g stroke="#201b34" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#ffcf89" d="M22 84 13 47Q5 31 11 27Q15 25 20 35L15 15Q15 8 21 10L26 27 24 7Q25 1 31 5L34 25 35 7Q40 3 42 11L42 27 46 14Q50 10 53 16L50 41Q50 50 43 57L49 78Z"/><path d="M20 35Q24 37 27 45M42 37Q37 38 34 44" fill="none" stroke="#b9673b" stroke-width="3"/><path fill="#ffdc69" d="M16 72 50 64 54 77 19 87Z"/><path fill="#fff3ce" d="M20 86 55 77 60 95 21 99Z"/><path fill="white" d="M60 36 74 18 89 36 80 36 80 58 68 58 68 36Z"/></g></svg><small>오른손 들기</small><b></b></button></div><div id="beatbar" hidden></div></div>
 <div id="film" hidden>
   <canvas id="filmCanvas" width="1280" height="624" aria-label="장면 시작 애니메이션"></canvas>
   <span id="filmText" role="status"></span>
   <button id="skipFilm" type="button" title="장면 건너뛰기 (Space)">건너뛰기 ›</button>
 </div></section>
-<div id="overlay" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+<div id="overlay" hidden>
+<canvas id="fireworks" aria-hidden="true" width="1280" height="624" hidden></canvas>
+<section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+<svg id="crown" aria-hidden="true" viewBox="0 0 160 82" fill="none">
+  <g fill="#fdd277" stroke="#ffecaa" stroke-width="2.4" stroke-linejoin="round">
+    <path d="M42 58 32 21 58 39 80 10 102 39 128 21 118 58Z"/>
+    <path d="M43 65H117L114 72H46Z" fill="#d79034"/>
+    <circle cx="31" cy="19" r="4"/><circle cx="80" cy="9" r="5"/><circle cx="129" cy="19" r="4"/>
+    <path d="M80 30 89 41 80 52 71 41Z" fill="#8c3645"/>
+  </g>
+  <path fill="#fff1b9" d="M15 32 18 44 27 47 18 50 15 62 12 50 3 47 12 44ZM145 32 148 44 157 47 148 50 145 62 142 50 133 47 142 44Z"/>
+</svg>
 <div id="eyebrow" class="series"></div><h2 id="panelTitle"></h2><p id="panelText"></p>
 <div id="transition" hidden>
   <strong id="remaining" role="timer"></strong>
   <span aria-hidden="true"><i id="timebar"></i></span>
 </div>
-<div id="cameraUI" hidden><div class="preview"><video id="video" autoplay muted playsinline></video><canvas id="guide"></canvas><strong id="holdTime">3초</strong></div><div class="calrow"><span id="visionStatus" role="status"></span><label><input id="seated" type="checkbox"> 앉아서 진행</label></div><div class="calmeter"><i id="calfill"></i></div><small id="calStats"></small></div>
+<div id="cameraUI" hidden><div class="preview"><video id="video" autoplay muted playsinline></video><canvas id="guide"></canvas><strong id="holdTime">3초</strong></div><div class="calrow"><span id="visionStatus" role="status"></span><label><input id="seated" type="checkbox" checked> 앉아서 진행 · 상체만</label></div><div class="calmeter"><i id="calfill"></i></div><small id="calStats"></small></div>
 <div class="panelbtns" id="panelbtns"></div></section></div>
 <aside id="foot"><span id="footerLeft">영적 황제, 다윗</span><span id="voiceNotice">등장인물의 목소리는 인공지능으로 만들었습니다.</span><span id="footerRight">세계로교회 크리스마스</span></aside>
 </main><script type="module" src="./app.js"></script></body></html>

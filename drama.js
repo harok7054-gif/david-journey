@@ -59,7 +59,7 @@ export class Drama {
   }
 }
 
-const urls=["./assets/battle.ogg","./assets/palace.ogg","./assets/voices.ogg","./assets/festival.ogg"];
+const urls=["./assets/battle.ogg","./assets/palace.ogg","./assets/voices.ogg","./assets/festival.ogg","./assets/questions.ogg"];
 export class Soundtrack {
   constructor(){this.buffers=[];}
   load(ctx){
@@ -88,7 +88,7 @@ export class Soundtrack {
     else source.start(0,offset,length);
     this[key]={id,source,gain};
   }
-  sync(drama,playing){
+  sync(drama,playing,reading=false){
     const stage=drama.stage;
     if(!playing || stage<0 || this.ctx?.state!=="running"){this.pause();return;}
     const voice=drama.voice;
@@ -102,7 +102,7 @@ export class Soundtrack {
     }
     if(stage===2)return;
     // Leave the warning chime and the spoken lines clear above the backing track.
-    const volume=this.speech?.source?.buffer ? .22 : .39;
+    const volume=reading ? .13 : this.speech?.source?.buffer ? .22 : .39;
     if(!this.score && this.buffers[stage]){
       this.start("score",stage,this.buffers[stage],drama.time,volume);
     }

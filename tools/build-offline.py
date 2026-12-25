@@ -31,7 +31,7 @@ def bundle(name, code):
 
 css = replace_once(raw("style.css"), "assets/cover.png", webp("cover.png"))
 page = replace_once(raw("index.html"),'<link rel="stylesheet" href="./style.css">',f"<style>{css}</style>")
-page = replace_once(page, '<title>다윗의 여정 · 세계로교회 대학부</title>', '<title>다윗의 여정 v3.5 · 바로 실행 데모</title>')
+page = replace_once(page, '<title>다윗의 여정 · 세계로교회 대학부</title>', '<title>다윗의 여정 v3.6 · 바로 실행 데모</title>')
 page = replace_once(page, 'id="headinfo">크리스마스 부스', 'id="headinfo">오프라인 데모')
 worker = raw("pose-worker.js")
 worker = replace_once(worker,'importScripts("pose-size.js");',raw("pose-size.js"))
@@ -65,14 +65,14 @@ async function unpackAsset(id){
   return new Response(stream).arrayBuffer();
 }'''
 app=raw("app.js")
-app=replace_once(app, '$("headinfo").textContent="크리스마스 부스 · v3.5"', '$("headinfo").textContent="오프라인 데모 · v3.5"')
+app=replace_once(app, '$("headinfo").textContent="크리스마스 부스 · v3.6"', '$("headinfo").textContent="오프라인 데모 · v3.6"')
 app=replace_once(app, '"./assets/chapters.png"',json.dumps(webp("chapters.png")))
 app=replace_once(app, '"./assets/david.png"',json.dumps(webp("david.png")))
 drama=raw("drama.js")
-for track in ("battle","palace","voices","festival"):
+for track in ("battle","palace","voices","festival","questions"):
     path="assets/"+track+".ogg"
     drama=replace_once(drama,'"./'+path+'"',json.dumps("data:audio/ogg;base64,"+b64((source/path).read_bytes())))
-parts='\n'.join(bundle(n, drama if n=="drama" else pose if n=="camera" else app if n=="app" else raw(n+".js")) for n in ("engine","drama","cinema","character","scene","pose","tracking","camera","music","settings","app"))
+parts='\n'.join(bundle(n, drama if n=="drama" else pose if n=="camera" else app if n=="app" else raw(n+".js")) for n in ("engine","narration","finale","drama","cinema","character","scene","pose","tracking","camera","music","settings","app"))
 out=[data_element("offline-manual",raw("docs/operator.md"),"text/plain")]
 for name,file in [("offline-wasm","ort-wasm-simd-threaded.wasm"),("offline-model","yolov8n-pose.onnx")]:
     payload=b64(gzip.compress((source/"vendor"/file).read_bytes(),compresslevel=9,mtime=0))

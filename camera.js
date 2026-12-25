@@ -4,9 +4,9 @@ import {unpack} from "./pose.js";
 // unpack() inverts this exact transform before tracking, so a step still moves
 // David even though the crop follows the player. COCO coordinates are mirrored.
 export function playerBox(target,aspect,width,height=width){
-  const {person,base}=target;
+  const {person,base,seated}=target;
   const {j,center}=person;
-  const span=Math.max(.46,Math.min(1,4.75*base.height),
+  const span=Math.max(.46,Math.min(1,(seated?3.45:4.75)*base.height),
     Math.min(1.4,3.8*base.width*aspect*height/width));
   const h=Math.round(height/span),w=Math.round(h*aspect);
   // Aim for the previous 192 / 5.7 pixels per torso. A tiny
@@ -16,7 +16,7 @@ export function playerBox(target,aspect,width,height=width){
   const offset=(size,c,limit)=>size<=limit?Math.floor((limit-size)/2):
     Math.max(limit-size,Math.min(0,Math.round(limit/2-c*size)));
   const px=offset(w,1-(center.x*.6+(j[5].x+j[6].x)*.2),width);
-  let py=offset(h,center.y-.25*base.height,height);
+  let py=offset(h,center.y-(seated?.68:.25)*base.height,height);
   // Allow a small upward shift to keep a high hand and both feet inside.
   // Never clip a visible limb to keep fast mode active.
   if(h>height){
@@ -24,7 +24,7 @@ export function playerBox(target,aspect,width,height=width){
     const shift=Math.ceil(.10*height-(py+top));
     if(shift>0)py=Math.min(0,py+Math.min(shift,Math.floor(.06*height)));
   }
-  for(let i=5;i<17;i++){
+  for(let i=5;i<(seated?13:17);i++){
     const p=j[i];
     if(p.c<.35)continue;
     const x=px+(1-p.x)*w,y=py+p.y*h;
@@ -80,6 +80,8 @@ export class Vision {
           this.bitmap=false;
         }else if(data.type==="frame" && data.frameId===this.sequence){
           this.watch(gen);
+          // A switch between upper-body and full-body may race one prediction.
+          if(this.sentSeated!==this.seated){this.capture(gen);return;}
           const people=data.people.map(x=>unpack(x,this.box));
           this.target=this.result(people,data.ms,performance.now()-this.captureTime,this.captureTime);
         }else return;
@@ -148,7 +150,8 @@ export class Vision {
       this.box={w,h,px:Math.floor((width-w)/2),py:Math.floor((height-h)/2)};
       this.lastOverview=this.captureTime;this.focusFrames=0;
     }
-    const message={type:"predict",box:this.box,frameId:++this.sequence,focused:this.focused};
+    this.sentSeated=this.seated;
+    const message={type:"predict",box:this.box,frameId:++this.sequence,focused:this.focused,seated:this.sentSeated};
     if(this.bitmap){
       let bitmap;
       try{

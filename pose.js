@@ -43,8 +43,8 @@ export function uncertainRaisedHand(j){
 export function baseline(j){
   const hip=mix(j[11],j[12],.5),shoulder=mix(j[5],j[6],.5);
   return {hip,shoulder,width:Math.max(.052,Math.abs(j[6].x-j[5].x)),
-    height:Math.max(.08,hip.y-shoulder.y),feet:mix(j[15],j[16],.5),
-    stride:Math.abs(j[16].x-j[15].x),slope:j[6].y-j[5].y};
+    height:Math.max(.08,hip.y-shoulder.y),feet:j[15] && j[16]?mix(j[15],j[16],.5):null,
+    stride:j[15] && j[16]?Math.abs(j[16].x-j[15].x):0,slope:j[6].y-j[5].y};
 }
 
 const direction = (x,threshold) => x>threshold ? 1 : x< -threshold ? -1 : 0;
@@ -80,8 +80,8 @@ export function actions(j,b,seated,signal=j){
   // Unknown wrist positions cannot choose an answer or satisfy the release gate.
   const hand=handsVisible?(upL&&upR?2:upL?0:upR?1:-1):null;
   const lowered=handsVisible && signal[9].y>signal[5].y+.012 && signal[10].y>signal[6].y+.012;
-  return {hand,lowered,moves,
-    move:clamp(.8*(shift*(seated?1.6:.82)+shoulder*(seated?1.7:.65)),-1,1)};
+  const axis=.8*(shift*(seated?1.6:.82)+shoulder*(seated?1.7:.65));
+  return {hand,lowered,moves,move:clamp(axis,-1,1),dodge:clamp(axis*.70,-1,1)};
 }
 
 function crossing(before,after,wrist){

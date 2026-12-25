@@ -184,7 +184,7 @@ export class Journey {
       }
       return;
     }
-    if(!this.practice)this.questionTime+=dt;
+    if(!this.practice && !input.reading)this.questionTime+=dt;
     if(input.hand===0 || input.hand===1){
       if(input.hand!==this.hand){this.hold=0;this.handFrame=input.frame;}
       this.hand=input.hand;this.hold+=dt;

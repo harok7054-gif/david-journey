@@ -68,6 +68,16 @@ export function rig(stage,move,live,aspect=1,seated=false,keyboard={},score=0){
 }
 // One stride per distance covered. Both keyboard motion and the smoothed
 // camera pose enter here, before the same joints go to the renderer and game.
+// Positions are normalized to a 485 px half-field. Rate-limit only Saul's
+// lateral movement. Reaching, camera lock and dance signals remain immediate.
+export class CourtPosition {
+  constructor(){this.x=0;}
+  step(dt,direction,target=null){
+    const delta=target==null?direction*.75*dt:clamp(target-this.x,-dt,dt);
+    this.x=clamp(this.x+delta,-1,1);
+    return this.x;
+  }
+}
 const stride=174;
 function bentKnee(hip,foot,dir){
   const dx=foot.x-hip.x,dy=foot.y-hip.y,len=Math.max(1,Math.hypot(dx,dy));
@@ -385,7 +395,16 @@ export class Character {
       c.drawImage(this.hands[side],rect[0]-anchor,rect[1]-365);c.restore();
     }
     const hh=this.heads[stage],[x,y]=f.head;
-    c.save();c.translate(j[0].x,j[0].y);c.rotate(axial*.8);c.scale(s,s);c.drawImage(hh,x-q[0].x,y-q[0].y);c.restore();c.restore();
+    c.save();c.translate(j[0].x,j[0].y);c.rotate(axial*.8);c.scale(s,s);c.drawImage(hh,x-q[0].x,y-q[0].y);
+    if(stage===0 && j.reading>.12){
+      // The smile is centred at (285, 206) in the front head art.
+      c.translate(3,24);
+      c.fillStyle="#652d28";c.strokeStyle=ink;c.lineWidth=1.4;
+      c.beginPath();c.moveTo(-10,-1);c.quadraticCurveTo(0,2,10,-1);
+      c.quadraticCurveTo(0,4+j.reading*15,-10,-1);c.fill();c.stroke();
+      c.fillStyle="#fff2dd";c.beginPath();c.ellipse(0,1,6,1,0,0,Math.PI*2);c.fill();
+    }
+    c.restore();c.restore();
   }
 }
 

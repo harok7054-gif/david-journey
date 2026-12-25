@@ -153,3 +153,27 @@ button:hover{filter:brightness(1.12)}button:disabled{opacity:.42;cursor:default}
 
 #voiceNotice{color:#e1e9f4;font-size:.94cqw}
 #home[hidden]~#foot #voiceNotice,#overlay:not([hidden])~#foot #voiceNotice{display:none}
+
+#reader{position:absolute;left:2.4cqw;top:7cqw;display:flex;align-items:center;gap:.85cqw;padding:.55cqw 1.25cqw .55cqw 1.5cqw;border-radius:1.6cqw;border:.13cqw solid #eec577;color:#ffedbb;background:#182942;font-weight:700;font-size:1.12cqw;box-shadow:0 .22cqw .5cqw #151d302e}
+#reader:disabled{opacity:1;cursor:default}
+#reader.speaking{background:#fff1c8;color:#69391c;border-color:#87522c}
+#reader i,#reader i:before,#reader i:after{display:block;width:.21cqw;height:1.1cqw;background:currentColor;border-radius:4px}
+#reader i{position:relative}
+#reader i:before,#reader i:after{content:"";position:absolute;left:-.39cqw;height:.62cqw;top:.24cqw}
+#reader i:after{left:.39cqw}
+#reader.speaking i:before,#reader.speaking i:after{animation:speak .37s ease-in-out infinite alternate}
+#reader.speaking i:after{animation-delay:-.22s}
+@keyframes speak{from{transform:scaleY(.45)}to{transform:scaleY(1.95)}}
+@media(prefers-reduced-motion:reduce){#reader.speaking i:before,#reader.speaking i:after{animation:none}}
+
+#crown{display:none}
+#overlay.win{background:linear-gradient(#091434fd 0%,#17284bdb 56%,#302043ec 74%,#482443 79%,#341c3b 100%);backdrop-filter:none}
+#fireworks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.win .panel{position:relative;width:46%;text-align:center;padding:1.6cqw 1.5cqw 2.1cqw;overflow:visible;border:.18cqw solid #edbc64;outline:1px solid #ddb15b9c;outline-offset:-.62cqw;background:linear-gradient(150deg,#243664fa,#0c1e3bf7 63%,#172e51fa);box-shadow:0 1.2cqw 3.4cqw #070d2a88;border-radius:1.7cqw}
+.win #crown{display:block;width:9.7cqw;margin:0 auto .65cqw;filter:drop-shadow(0 .32cqw .2cqw #0a1324)}
+.win #eyebrow,.win .panelbtns{justify-content:center}
+.win #eyebrow{font-size:1.2cqw;letter-spacing:.13em;color:#ffdc92}
+.win h2{color:#ffdf8c;font-size:6cqw;line-height:1.06;letter-spacing:-.065em;margin:.36cqw 0 1.1cqw;text-shadow:0 .26cqw #ad6337}
+.win p{color:#e5edf9;font-size:1.35cqw;line-height:1.8}
+.win p::first-line{font-weight:800;font-size:1.8cqw;color:#fff}
+.win .primary{padding:.85cqw 3cqw;font-size:1.44cqw}

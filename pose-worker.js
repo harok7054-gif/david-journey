@@ -63,7 +63,7 @@ function overlap(a,b){
   const y=Math.max(0,Math.min(a.y+a.h/2,b.y+b.h/2)-Math.max(a.y-a.h/2,b.y-b.h/2));
   return x*y/(a.w*a.h+b.w*b.h-x*y||1);
 }
-function decode(t,rgba,width,height){
+function decode(t,rgba,width,height,seated=false){
   const [,n,count]=t.dims;
   if(n!==56 || !count)throw Error("예상과 다른 포즈 모델 출력 "+t.dims.join("×"));
   const b=t.data,list=[];
@@ -75,7 +75,9 @@ function decode(t,rgba,width,height){
   const chosen=[];
   for(const obj of list.sort((a,b)=>b.confidence-a.confidence)){
     if(chosen.some(c=>overlap(c,obj)>.53))continue;
-    obj.joints=Array.from({length:17},(_,k)=>{
+    // The shared model has a 17-point head. Never read or transfer knee and
+    // ankle predictions for the upper-body game.
+    obj.joints=Array.from({length:seated?13:17},(_,k)=>{
       const pos=(5+k*3)*count+obj.index;
       return [b[pos],b[pos+count],b[pos+2*count]];
     });
@@ -106,7 +108,7 @@ self.onmessage=async({data})=>{
     const start=performance.now();
     const outputs=await session.run({[session.inputNames[0]]:input}),out=outputs[session.outputNames[0]];
     try{
-      const people=decode(out,rgba,width,height);
+      const people=decode(out,rgba,width,height,data.seated);
       self.postMessage({type:"frame",people,ms:performance.now()-start,frameId:data.frameId});
     }finally{out.dispose();}
   }catch(e){
