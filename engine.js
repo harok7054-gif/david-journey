@@ -90,22 +90,20 @@ function targets(center,gift,wave){
   }
   return positions;
 }
+// The eight counts follow the reference from the player's mirrored view.
+// Both modes use the same readable hand shapes. Keys alternate independently.
 export const dances={
-  hip:{name:"골반 톡톡",hint:"두 발을 붙이고 골반을 옆으로 톡 밀어요."},
-  knee:{name:"무릎 들기",hint:"한쪽 무릎을 살짝 들어 올려요."},
-  step:{name:"사이드 스텝",hint:"한 발을 옆으로 내밀고 반대쪽 발은 제자리에 둬요."},
-  reach:{name:"디스코 포즈",hint:"한 손을 대각선 위로 뻗고 엉덩이는 반대쪽으로 빼요."},
-  lean:{name:"어깨 그루브",hint:"상체를 살짝 기울이며 어깨를 낮춰요."},
-  wing:{name:"팔꿈치 들기",hint:"한쪽 팔꿈치를 어깨 높이로 올려요."},
-  sweep:{name:"두 손 물결",hint:"두 손을 모아 같은 쪽으로 흔들어요."}
+  helloL:{name:"왼손 인사",hint:"왼손을 귀 옆에 들고 오른손은 가슴에 대요.",hand:-1},
+  helloR:{name:"오른손 인사",hint:"오른손을 귀 옆에 들고 왼손은 가슴에 대요.",hand:1},
+  sparkle:{name:"두 손 반짝",hint:"두 손을 양 볼 옆에 펼쳐요. 팔꿈치는 아래로!",hand:0},
+  open:{name:"두 팔 활짝",fullFrame:true,hint:"양팔을 어깨 높이로 넓게 벌려요.",hand:0},
+  sky:{name:"하늘로 V",fullFrame:true,hint:"양손을 머리 위로 높이 올려 크게 V를 만들어요.",hand:0},
+  gather:{name:"가슴에 모아",hint:"두 손을 가슴 앞에 가까이 모아요. 손이 겹치지 않아도 돼요.",hand:0}
 };
-const routine=["hip","knee","step","reach"];
-const seatedRoutine=["lean","wing","sweep","reach"];
-export function danceCue(beats,seated=false){
-  const index=clamp(beats,0,7);
-  const move=(seated?seatedRoutine:routine)[Math.floor(index/2)];
-  const side=index%2?1:-1;
-  return {move,side,...dances[move],direction:side<0?"왼쪽":"오른쪽"};
+const routine=["helloL","sparkle","helloR","sparkle","open","sky","gather","sparkle"];
+export function danceCue(beats){
+  const index=clamp(beats,0,7),move=routine[index];
+  return {move,side:index%2?1:-1,count:index+1,...dances[move]};
 }
 
 export function giftAt(g) {
@@ -253,15 +251,16 @@ export class Journey {
       this.pulse=pulse;
       this.events.push("rhythm");
     }
-    const cue=danceCue(this.beats,input.seated);
-    const side=input.moves ? input.moves[cue.move] : input.dance;
-    if(side!==cue.side || this.elapsed-this.lastBeat<.36){
+    const cue=danceCue(this.beats);
+    const camera="gesture" in input;
+    const matches=camera?input.gesture===cue.move:input.dance===cue.side;
+    if(!matches || input.partial || this.elapsed-this.lastBeat<.36){
       this.beatHold=0;
       this.beatFrame=null;
     }else{
       this.beatHold+=dt;
       this.beatFrame??=input.frame;
-      const fresh=!input.moves || input.frame!==this.beatFrame;
+      const fresh=!camera || (input.frame!=null && input.frame!==this.beatFrame);
       if(this.beatHold>=.14 && fresh){
         this.lastBeat=this.elapsed;
         this.cueStarted=this.elapsed;

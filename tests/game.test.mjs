@@ -207,23 +207,27 @@ test("One hit per projectile, shared invulnerability, gifts cap at three",()=>{
   g.enter(1);tick(g,22);assert.equal(g.status,"fail");
 });
 
-test("Eight actual choreography poses score in order, hands alone cannot skip leg moves",()=>{
+test("Eight mirrored gestures score in order with or without lower-body joints",()=>{
   const base=baseline(person().j);
   for(const seated of [false,true]){
     const g=new Journey();g.enter(2);
-    tick(g,1,{moves:{reach:-1},seated,frame:0});assert.equal(g.beats,0);
+    const routine=["helloL","sparkle","helloR","sparkle","open","sky","gather","sparkle"];
+    tick(g,1,{gesture:"helloR",seated,frame:0});assert.equal(g.beats,0);
     for(let n=0;n<8;n++){
-      const {j}=person(),{side,move}=danceCue(n,seated);
-      const k=side===-1?0:1;
-      if(move==="hip")for(const i of [11,12])j[i].x+=side*.04;
-      if(move==="knee"){j[13+k].y-=.105;j[15+k].y-=.14;}
-      if(move==="step")j[15+k].x+=side*.1;
-      if(move==="reach")j[9+k].y=.17;
-      if(move==="lean")for(const i of [5,6])j[i].x+=side*.04;
-      if(move==="wing")j[7+k].y=.32;
-      if(move==="sweep")for(const i of [9,10])j[i].x+=side*.12;
+      const {j}=person(),{side,move}=danceCue(n);
+      assert.equal(move,routine[n]);
+      assert.equal(!!danceCue(n).fullFrame,n===4 || n===5);
+      if(seated)j.length=13;
+      const hands={helloL:[-.112,.22,.03,.405],helloR:[-.03,.405,.112,.22],
+        open:[-.19,.348,.19,.348],sky:[-.15,.13,.15,.13],
+        sparkle:[-.095,.275,.095,.275],gather:[-.02,.405,.02,.405]};
+      const [lx,ly,rx,ry]=hands[move];
+      j[9]={x:.35+lx,y:ly,c:.95};j[10]={x:.35+rx,y:ry,c:.95};
+      if(move==="sky")j[7].y=j[8].y=.27;
       const input=actions(j,base,seated);
-      assert.equal(input.moves[move],side);
+      assert.equal(input.gesture,move);
+      const signal=j.slice();signal[9]={...j[9],c:.3};
+      assert.equal(actions(j,base,seated,signal).gesture,null);
       const demo=danceRig(move,side,1,867,seated);
       for(const v of demo.filter(Boolean))assert(Number.isFinite(v.x+v.y) && v.y>0 && v.y<540);
       for(let frame=0;frame<9;frame++)tick(g,.1,{...input,seated,frame});
@@ -235,7 +239,7 @@ test("Eight actual choreography poses score in order, hands alone cannot skip le
 
 test("Held wrong direction and a stale webcam sample cannot finish the dance",()=>{
   const g=new Journey();g.enter(2);
-  tick(g,2,{moves:{hip:-1},frame:1});assert.equal(g.beats,0);
+  tick(g,2,{gesture:"helloL",frame:1});assert.equal(g.beats,0);
   tick(g,2,{dance:1});assert.equal(g.beats,0);
   tick(g,17);assert.equal(g.status,"play");tick(g,9.1);assert.equal(g.status,"fail");
   g.enter(2);
@@ -407,7 +411,7 @@ test("Unseen wrists never authorise a release, choice or reach, even with a froz
   assert.equal(m.target[10].y,base[10].y);
   const action=actions(m.target,baseline(base),true,m.raw);
   assert.equal(action.hand,null);assert.equal(action.lowered,false);
-  assert.equal(action.moves.reach,0);
+  assert.equal(action.gesture,null);
 });
 
 test("A stale camera frame can light the chosen answer but never commit it",()=>{
@@ -462,4 +466,48 @@ test("Only simultaneous spears have an extra 450 ms of warning and a gentler fal
     assert.equal(pairs,2);assert.equal(g.waveIndex,9);assert.equal(g.status,"between");
     assert(g.elapsed>=30 && g.elapsed<30+dt);
   }
+});
+
+function inCourt(x=.35,h=-1,color=.2){
+  return {...person(x,h,color),box:{x,y:.5,h:.8,w:.33},score:.91};
+}
+function courtLock(){
+  const tracker=new PlayerLock(true);
+  for(let ms=0;ms<=3000;ms+=100)tracker.update([inCourt(.35,1)],ms);
+  return tracker;
+}
+test("Turning and hiding both arms still steers in the palace, but cannot claim a gift",()=>{
+  const tracker=courtLock();
+  const turn=inCourt(.387);
+  turn.j[5].x=.383;turn.j[6].x=.391;
+  for(const i of [7,8,9,10])turn.j[i].c=0;
+  const first=tracker.update([turn],3040,false,true);
+  assert.equal(first.phase,"locked");assert(first.partial);
+  const box={...inCourt(.407),j:[]};
+  const next=tracker.update([box],3080,false,true,true);
+  assert.equal(next.phase,"locked");assert(next.partial);
+  assert(actions(next.person.j,baseline(person().j),true).dodge>.2);
+  const g=new Journey();g.enter(1);
+  const j=rig(1,0,null);
+  g.gift={x:640,age:1};j[9]=giftAt(g.gift);
+  g.tick(.01,{partial:next.partial},j);
+  assert(g.gift);
+  const front=tracker.update([inCourt(.407)],3120,false,true);
+  assert.equal(front.partial,false);
+  g.tick(.01,{partial:front.partial},j);
+  assert.equal(g.gift,null);
+});
+test("Compact scans cannot enrol, transfer control, extend a timeout or replace a required pose",()=>{
+  const tracker=courtLock();
+  const box={...inCourt(.35),j:[]};
+  const stranger={...inCourt(.37,-1,.9),j:[]};
+  assert.equal(new PlayerLock(true).update([box],0,false,true,true).phase,"check");
+  for(const people of [[],[box,stranger],[stranger],[{...box,score:.3}],[{...box,colors:null}]]){
+    assert.equal(tracker.update(people,3040,false,true,true).phase,"check");
+    assert.equal(tracker.lastSeen,3000);
+  }
+  assert.equal(tracker.update([box],3090,false,true,true).phase,"locked");
+  assert.equal(tracker.update([box],3180,true,false).phase,"missing");
+  assert.equal(tracker.update([box],3200,false,true,true).phase,"check");
+  assert.equal(tracker.update([inCourt()],4900,false,true).phase,"confirm");
 });

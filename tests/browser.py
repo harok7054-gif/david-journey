@@ -1,6 +1,7 @@
 """Offline booth regression. Run after starting serve.ps1, using a fresh Playwright context."""
 import io
 import math
+import re
 import os
 import shutil
 import tempfile
@@ -55,7 +56,7 @@ window.Worker = class {
   terminate(){this.stopped=true;}
   postMessage(m) {
     const send = data => setTimeout(()=>{if(!this.stopped)this.onmessage({data});},12);
-    if(m.type==='load')return send({type:'ready',bitmap:true,width:416,height:256,focusWidth:128,focusHeight:160});
+    if(m.type==='load')return send({type:'ready',bitmap:true,width:416,height:256,focusWidth:128,focusHeight:160,courtWidth:256,courtHeight:160});
     if(m.focused)window.focusCount=(window.focusCount||0)+1;
     else window.fullCount=(window.fullCount||0)+1;
     m.bitmap?.close();
@@ -67,9 +68,20 @@ window.Worker = class {
     if(['right','stranger'].includes(window.pose))body[10][1]=.15;
     const {px,py,w,h}=m.box;
     if(m.seated)body.length=13;
-    window.jointCount=body.length;
-    const joints=body.map(([x,y])=>[px+(.5-x)*w,py+y*h,.95]);
-    const person={joints,h:h*.8,confidence:.99,colors:Array(15).fill(window.pose==='stranger'?.9:.2)};
+    const hands={helloL:[-.112,.22,.03,.405],helloR:[-.03,.405,.112,.22],
+        open:[-.19,.348,.19,.348],sky:[-.15,.13,.15,.13],
+        sparkle:[-.095,.275,.095,.275],gather:[-.02,.405,.02,.405]};
+    if(hands[window.pose]){
+      const [lx,ly,rx,ry]=hands[window.pose];
+      body[9]=[lx,ly];body[10]=[rx,ry];
+      if(window.pose==='sky')body[7][1]=body[8][1]=.27;
+    }
+    if(window.twist){body[5][0]=-.01;body[6][0]=.01;}
+    if(m.boxes){body.length=0;window.boxFrames=(window.boxFrames||0)+1;}
+    else window.jointCount=body.length;
+    const cx=.5+(window.walk||0);
+    const joints=body.map(([x,y],k)=>[px+(cx-x)*w,py+y*h,window.twist&&k>=7&&k<=10?0:.95]);
+    const person={joints,x:px+cx*w,y:py+.52*h,w:.34*w,h:h*.8,confidence:.99,colors:Array(15).fill(window.pose==='stranger'?.9:.2)};
     send({type:'frame',people:[person],ms:10,frameId:m.frameId});
   }
 };
@@ -301,7 +313,8 @@ def keyboard_game(p):
     advance(.5)
     expect(p.locator("#reference")).to_contain_text("재생 차단")
     p.click("#audio")
-    for i in range(8):
+    for i,move in enumerate(["왼손 인사","두 손 반짝","오른손 인사","두 손 반짝","두 팔 활짝","하늘로 V","가슴에 모아","두 손 반짝"]):
+        expect(p.locator("#prompt")).to_contain_text(move)
         hold("ArrowLeft" if i%2==0 else "ArrowRight",.65)
     advance(2)
     expect(p.locator("#panelText")).to_contain_text("말씀 5 / 5")
@@ -573,6 +586,64 @@ def transition_controls(p):
     expect(p.locator("#film")).to_be_hidden()
 
 
+def turn_and_dance(p):
+    """Real-time webcam controls, with no recorded images or personal data."""
+    def gesture(name):
+        p.evaluate("name=>window.pose=name",name)
+    p.click("#camera")
+    expect(p.locator("#seated")).to_be_checked()
+    expect(p.locator("#playarea")).to_be_visible(timeout=14000)
+    assert p.evaluate("jointCount===13")
+    gesture("down")
+    p.wait_for_timeout(450)
+    gesture("left")
+    expect(p.locator("#hint")).to_contain_text("연습 성공")
+    gesture("down")
+    p.click("#skipFilm")
+    clock=p.locator("#clock")
+    for i,side in enumerate(["left","right","left","right","left"]):
+        expect(clock).to_have_text(str(i+1)+" / 5")
+        p.wait_for_timeout(380)
+        gesture(side)
+        expect(p.locator("#hint")).to_have_text("정답이에요.")
+        gesture("down")
+    p.get_by_text("바로 시작",exact=True).click()
+    p.click("#skipFilm")
+    expect(clock).to_have_text("29초")
+    p.wait_for_timeout(450)
+    # Narrow shoulders and hide both wrists and elbows for the first spears.
+    p.evaluate("""()=>{
+        window.twist=true;
+        let n=0;
+        const id=setInterval(()=>{window.walk=(++n)*.004;if(n===24)clearInterval(id)},30)
+    }""")
+    for i,seconds in enumerate([24,20,16,13,10,7,5,2]):
+        expect(clock).to_have_text(str(seconds)+"초",timeout=12000)
+        if i==0:
+            assert p.evaluate("window.boxFrames>3")
+            p.evaluate("window.twist=false")
+        p.evaluate("""target=>new Promise(resolve=>{
+            const from=window.walk||0;let n=0;
+            const id=setInterval(()=>{
+                n++;window.walk=from+(target-from)*n/7;
+                if(n===7){clearInterval(id);resolve()}
+            },36)
+        })""",0 if i%2==0 else .075)
+    expect(p.locator("#transition")).to_be_visible(timeout=8000)
+    p.get_by_text("바로 시작",exact=True).click()
+    p.click("#skipFilm")
+    for i,action in enumerate(["helloL","sparkle","helloR","sparkle","open","sky","gather","sparkle"]):
+        expect(clock).to_have_text(str(i)+" / 8박")
+        p.wait_for_timeout(600)
+        if i in [4,5]:
+            expect(p.locator("#headinfo")).to_have_attribute("title",re.compile("전체"))
+        gesture(action)
+        expect(clock).to_have_text(str(i+1)+" / 8박")
+        gesture("down")
+    expect(p.locator("#panelTitle")).to_have_text("축하해요!")
+    assert p.locator("video").evaluate("v=>v.srcObject===null")
+
+
 def no_storage(p):
     p.click("#admin")
     p.click("#quizForm .primary")
@@ -594,6 +665,7 @@ if __name__=="__main__":
                 (check_model,""),
                 (narration,FAST_CLOCK),
                 (recovery,POSE_WORKER),
+                (turn_and_dance,POSE_WORKER+"\nMath.random=()=>.09;"),
                 (transition_controls,FAST_CLOCK),
                 (unavailable_audio,"window.AudioContext = undefined;"),
                 (no_storage,"for(const key of ['localStorage','indexedDB'])Object.defineProperty(window,key,{get(){throw Error('blocked')}});"),

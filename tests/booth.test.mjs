@@ -226,3 +226,36 @@ test("Weak wrists and tiny players always return to the detector with all three 
   for(const shoulder of [5,6])small.person.j[shoulder].y=.51;
   assert.equal(playerBox(small,16/9,128,160),null);
 });
+
+test("Court scans keep the room visible, switch back for wrists and never use an estimated crop",async t=>{
+  const vid={videoWidth:1280,videoHeight:720,readyState:3,currentTime:0};
+  const results=[],old=globalThis.createImageBitmap;
+  globalThis.createImageBitmap=async()=>({close(){}});
+  const vision=new Vision(vid,()=>{},()=>{});
+  Object.assign(vision,{bitmap:true,width:416,height:256,focusWidth:128,focusHeight:160,
+    courtWidth:256,courtHeight:160,seated:true,
+    worker:{postMessage:m=>results.push(m),terminate(){}}});
+  t.after(()=>{vision.stop();globalThis.createImageBitmap=old;});
+  async function capture(){vid.currentTime++;await vision.capture(0);return results.at(-1);}
+  await capture();
+  vision.target={...target(),seated:true,court:{region:{neck:-.2,waist:.2,half:.1},hands:false}};
+  for(let i=0;i<3;i++){
+    const m=await capture();
+    assert(m.boxes && !m.focused);
+    assert.deepEqual(m.box,{w:256,h:144,px:0,py:8});
+  }
+  const review=await capture();
+  assert(!review.boxes && !review.focused);
+  vision.poseTime-=281;
+  assert.equal((await capture()).boxes,false);
+  vision.target.court.hands=true;
+  vision.target.person.estimated=true;
+  const gift=await capture();
+  assert(!gift.boxes && !gift.focused);
+  vision.target.person.estimated=false;
+  const wrist=await capture();
+  assert(wrist.focused && !wrist.boxes);
+  vision.target=null;
+  const lost=await capture();
+  assert(!lost.focused && !lost.boxes);
+});

@@ -31,7 +31,7 @@ def bundle(name, code):
 
 css = replace_once(raw("style.css"), "assets/cover.png", webp("cover.png"))
 page = replace_once(raw("index.html"),'<link rel="stylesheet" href="./style.css">',f"<style>{css}</style>")
-page = replace_once(page, '<title>다윗의 여정 · 세계로교회 대학부</title>', '<title>다윗의 여정 v3.6 · 바로 실행 데모</title>')
+page = replace_once(page, '<title>다윗의 여정 · 세계로교회 대학부</title>', '<title>다윗의 여정 v3.7 · 바로 실행 데모</title>')
 page = replace_once(page, 'id="headinfo">크리스마스 부스', 'id="headinfo">오프라인 데모')
 worker = raw("pose-worker.js")
 worker = replace_once(worker,'importScripts("pose-size.js");',raw("pose-size.js"))
@@ -65,7 +65,7 @@ async function unpackAsset(id){
   return new Response(stream).arrayBuffer();
 }'''
 app=raw("app.js")
-app=replace_once(app, '$("headinfo").textContent="크리스마스 부스 · v3.6"', '$("headinfo").textContent="오프라인 데모 · v3.6"')
+app=replace_once(app, '$("headinfo").textContent="크리스마스 부스 · v3.7"', '$("headinfo").textContent="오프라인 데모 · v3.7"')
 app=replace_once(app, '"./assets/chapters.png"',json.dumps(webp("chapters.png")))
 app=replace_once(app, '"./assets/david.png"',json.dumps(webp("david.png")))
 drama=raw("drama.js")

@@ -1,5 +1,5 @@
 import {clamp,shapes,spearAt,giftAt,point,spearTiming,danceCue} from "./engine.js";
-import {danceRig} from "./character.js";
+import {dancePose} from "./character.js";
 import {drawMichal} from "./cinema.js";
 function line(c,a,b,color,w){
   c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.strokeStyle=color;c.lineWidth=w;c.lineCap="round";c.stroke();
@@ -59,30 +59,31 @@ function danceLabel(c,x,y,label,gold=false){
 }
 
 function danceTeacher(c,avatar,game,player){
-  const cue=danceCue(game.beats,game.seated);
+  const cue=danceCue(game.beats);
   const center=867;
   const t=game.elapsed-game.cueStarted;
-  const pulse=(t%1.5)/1.5;
-  const amount=Math.sin(Math.min(1,Math.min(pulse/.36,(1-pulse)/.29))*Math.PI/2);
-  const teacher=danceRig(cue.move,cue.side,amount,center,game.seated);
+  // Hold the target while waiting so a child can copy it at their own pace.
+  const teacher=dancePose(game.beats,t,center,game.seated);
   const glow=c.createRadialGradient(center,315,32,center,315,250);
   glow.addColorStop(0,"rgba(255,247,214,.88)");
   glow.addColorStop(.7,"rgba(255,245,207,.58)");
   glow.addColorStop(1,"rgba(255,248,215,0)");
   c.fillStyle=glow;c.fillRect(center-250,65,500,475);
   avatar.paint(c,teacher,2,game.beats,game.elapsed);
-  danceLabel(c,center,106,"시범   "+cue.direction+" "+cue.name,true);
+  danceLabel(c,center,106,"시범   "+cue.count+"박 · "+cue.name,true);
   danceLabel(c,372,106,"내 동작");
-  const sign=cue.side;
-  const active=sign<0?0:1;
-  const parts={hip:11,knee:13,step:15,reach:9,lean:5,wing:7,sweep:9};
-  const focus=teacher[parts[cue.move]+active];
-  c.save();
-  c.lineWidth=4;c.strokeStyle="#fff5c9";
-  c.shadowColor="#9b5a1e";c.shadowBlur=8;
-  c.beginPath();c.arc(focus.x,focus.y,23+5*amount,0,Math.PI*2);c.stroke();
-  c.restore();
-  mark(c,center+sign*(172+15*amount),306,sign<0?"‹":"›","#ffdf89","#7f4d24",85);
+  for(const sign of cue.hand?[cue.hand]:[-1,1]){
+    const focus=teacher[sign<0?9:10];
+    c.save();
+    c.lineWidth=4;c.strokeStyle="#fff5c9";
+    c.shadowColor="#9b5a1e";c.shadowBlur=8;
+    c.beginPath();c.arc(focus.x,focus.y,cue.move==="gather"?17:22+3*clamp(t/.24,0,1),0,Math.PI*2);c.stroke();
+    c.restore();
+    if(cue.move==="open" || cue.move==="gather"){
+      const out=cue.move==="open";
+      mark(c,center+sign*(out?175:100),focus.y+15,(out?sign:-sign)<0?"‹":"›","#ffdf89","#7f4d24",64);
+    }
+  }
   if(game.beats && game.elapsed-game.lastBeat<.45){
     mark(c,player[0].x,player[0].y-59,"좋아요!","#fff3af","#815321",25);
   }

@@ -41,16 +41,19 @@ test("Bundled WASM runs actual warm and cold predictions in both fast shapes and
     try{
       assert.deepEqual([ready.width,ready.height],[width,height]);
       assert.deepEqual([ready.focusWidth,ready.focusHeight],fallback?[0,0]:[128,160]);
-      for(const frameId of [1,2,3,4]){
+      assert.deepEqual([ready.courtWidth,ready.courtHeight],fallback?[0,0]:aspect>1?[256,160]:[160,256]);
+      for(const frameId of [1,2,3,4,5]){
         const focused=!fallback && (frameId===2 || frameId===3);
-        const pixels=new Uint8ClampedArray((focused?ready.focusWidth*ready.focusHeight:width*height)*4).fill(114).buffer;
-        await ctx.onmessage({data:{type:"predict",pixels,frameId,focused}});
+        const boxes=!fallback && frameId===4;
+        const area=boxes?ready.courtWidth*ready.courtHeight:focused?ready.focusWidth*ready.focusHeight:width*height;
+        const pixels=new Uint8ClampedArray(area*4).fill(114).buffer;
+        await ctx.onmessage({data:{type:"predict",pixels,frameId,focused,boxes}});
         const out=messages.shift();
         assert.equal(out.type,"frame",out.message);
         assert.equal(out.frameId,frameId);
         assert(Array.isArray(out.people));assert(out.ms>0);
       }
-    }finally{await runInNewContext("Promise.all([overview.session.release(),focus?.session.release()])",ctx);}
+    }finally{await runInNewContext("Promise.all([overview.session.release(),focus?.session.release(),court?.session.release()])",ctx);}
   }
 });
 
@@ -88,4 +91,27 @@ test("A changed small-object branch disables the optimisation instead of misalig
   assert(i>=0);
   changed[i+1]=0x58;
   assert.throws(()=>api.resizePoseModel(changed,128,160,true),/Unknown focus head/);
+});
+
+test("The court model removes the keypoint branch but preserves all 840 detections",async()=>{
+  const api=runInNewContext(sizing+"\n;({resizePoseModel})",globals);
+  const copy=original.slice();
+  const data=Float32Array.from({length:3*256*160},(_,i)=>(i*23%251)/250);
+  const input=new ort.Tensor("float32",data,[1,3,160,256]);
+  async function infer(boxes){
+    const graph=api.resizePoseModel(original,256,160,false,boxes);
+    if(boxes)assert(graph.length<original.length-1000000);
+    const session=await ort.InferenceSession.create(graph,{executionProviders:["wasm"]});
+    try{
+      const prediction=await session.run({[session.inputNames[0]]:input});
+      const out=prediction[session.outputNames[0]];
+      try{
+        assert.deepEqual(Array.from(out.dims),[1,boxes?5:56,840]);
+        return out.data.slice(0,5*840);
+      }finally{out.dispose();}
+    }finally{await session.release();}
+  }
+  const full=await infer(false),compact=await infer(true);
+  for(let k=0;k<full.length;k++)assert(Math.abs(full[k]-compact[k])<.0001,"Mismatch at "+k);
+  assert.deepEqual(original,copy);
 });

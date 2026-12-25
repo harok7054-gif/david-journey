@@ -10,7 +10,7 @@ function inputSize(aspect){
   return aspect>=1?[wide,short]:[short,wide];
 }
 
-function resizePoseModel(bytes,width,height,focused=false){
+function resizePoseModel(bytes,width,height,focused=false,boxes=false){
   if(![width,height].every(n=>Number.isInteger(n) && n>=128 && n<=640 && n%32===0))
     throw Error("Unsupported pose dimensions");
   // A minimal length-delimited protobuf traversal. Unchanged fields, including
@@ -81,11 +81,15 @@ function resizePoseModel(bytes,width,height,focused=false){
   // must lose the same anchors for boxes, keypoints and the regenerated grids.
   const skipNodes=new Set(["Reshape","Reshape_3","Concat_1","Constant","Constant_4"]);
   const skipInputs=new Set(["/model.22/Reshape_output_0","/model.22/Reshape_3_output_0"]);
-  let removed=0,weights=0,links=0;
+  let removed=0,weights=0,links=0,poseLinks=0;
   function node(data){
     let name;
     let omit=false;
     const output=edit(data,(field,value)=>{
+      // The final concatenation joins boxes, confidence and 51 pose values.
+      if(boxes && field===1 && decoder.decode(value)==="/model.22/Reshape_7_output_0"){
+        poseLinks++;return null;
+      }
       if(focused && field===1 && skipInputs.has(decoder.decode(value))){
         links++;
         return null;
@@ -140,7 +144,7 @@ function resizePoseModel(bytes,width,height,focused=false){
         if(omit){weights++;return null;}
       }
       if(k===11)return dimensions(v,[1,3,640,640],[1,3,height,width]);
-      if(k===12)return dimensions(v,[1,56,8400],[1,56,count]);
+      if(k===12)return dimensions(v,[1,56,8400],[1,boxes?5:56,count]);
     });
     if(field===14){
       let imageSize=false;
@@ -152,5 +156,33 @@ function resizePoseModel(bytes,width,height,focused=false){
   });
   if(focused && (removed!==26 || weights!==18 || links!==2))throw Error("Unknown focus head");
   if(replaced!==9)throw Error("Unknown pose model");
-  return result;
+  if(!boxes)return result;
+  if(poseLinks!==1)throw Error("Unknown person detector");
+  // Follow only the dependencies of output0. Drop the entire keypoint branch
+  // and its weights before the WASM session is built. The original stays intact.
+  return edit(result,(field,graph)=>{
+    if(field!==7)return;
+    const nodes=[],needed=new Set(["output0"]);
+    edit(graph,(k,data)=>{
+      if(k!==1)return;
+      const inputs=[],outputs=[];
+      edit(data,(f,v)=>{if(f===1)inputs.push(decoder.decode(v));if(f===2)outputs.push(decoder.decode(v));});
+      nodes.push({inputs,outputs});
+    });
+    for(let i=nodes.length-1;i>=0;i--){
+      const node=nodes[i];
+      node.keep=node.outputs.some(v=>needed.has(v));
+      if(node.keep)for(const name of node.inputs)needed.add(name);
+    }
+    if(!needed.has("images") || !nodes.some(n=>!n.keep))throw Error("Unknown graph order");
+    let index=0;
+    return edit(graph,(k,data)=>{
+      if(k===1 && !nodes[index++].keep)return null;
+      if(k===5){
+        let name;
+        edit(data,(f,v)=>{if(f===8)name=decoder.decode(v);});
+        if(!needed.has(name))return null;
+      }
+    });
+  });
 }

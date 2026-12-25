@@ -1,4 +1,4 @@
-import {clamp,point,mix,distance} from "./engine.js";
+import {clamp,point,mix,distance,danceCue} from "./engine.js";
 
 // Front-view pivots from the approved character turnaround, in source pixels.
 const forms=[
@@ -150,58 +150,57 @@ export class DodgeMotion {
 
 // Animate a second, independent David as a mirror-facing dance teacher.
 // The planted foot stays still. Opposite shoulders and hips counterbalance each other.
-export function danceRig(move,side,amount,center=866,seated=false){
+export function danceRig(move,side,amount,center=866,seated=false,time=0){
   const j=rig(2,0,null);
-  const a=clamp(amount,0,1),d=side*a;
-  const lead=side<0?0:1;
-  const hipSwing={hip:38,knee:-12,step:9,reach:-25}[move]??0;
-  const lean={hip:-17,knee:-10,step:12,reach:20,lean:40,wing:-6,sweep:14}[move]??0;
-  const bounce=seated?0:Math.sin(a*Math.PI)*7;
-  const hipShift=seated?0:hipSwing*d;
-  const origin=mid(j,11,12);
+  const a=clamp(amount,0,1),origin=mid(j,11,12);
+  const lead=move==="helloL"?-1:move==="helloR"?1:0;
+  const tilt=lead || (move==="sparkle"?.45*Math.sin(time*5):0);
+  const bounce=(seated?2:5)*Math.sin(time*6.28)*a;
   for(const p of j)if(p)p.x+=center-origin.x;
-  for(const i of [11,12]){
-    j[i].x+=hipShift;
-    j[i].y+=bounce+(i===11?1:-1)*d*(move==="hip"?10:4);
-  }
   for(const i of [0,5,6]){
-    j[i].x+=hipShift+lean*d;
-    j[i].y+=bounce+(i===0?0:i===5?-1:1)*d*(move==="lean"?16:6);
+    j[i].x+=tilt*a*13;
+    j[i].y+=bounce+(i===0?0:i===5?-1:1)*tilt*a*4;
   }
   for(let k=0;k<2;k++){
-    const sign=k===0?-1:1,active=lead===k;
-    const arm=j[5+k],hip=j[11+k],ankle=j[15+k];
-    if(move==="step" && active){
-      ankle.x+=d*84;
-      ankle.y-=Math.sin(a*Math.PI)*20;
-    }
-    if(move==="knee" && active){
-      ankle.x+=d*39;
-      ankle.y-=a*55;
-      j[13+k]=point(hip.x+sign*(7+50*a),hip.y+48-58*a);
+    const sign=k?1:-1,shoulder=j[5+k];
+    const wave=Math.sin(time*10+sign*.5);
+    // Elbows and palms are offsets in a shoulder-centred, mirrored frame.
+    let elbow,hand;
+    if(lead===sign){
+      elbow=[45,-3];hand=[26+wave*11,-52];
+    }else if(lead){
+      elbow=[27,34];hand=[-22,13];
+    }else if(move==="sparkle"){
+      elbow=[45,7];hand=[24+wave*5,-40+wave*3];
+    }else if(move==="open"){
+      elbow=[46,2];hand=[93,-4];
+    }else if(move==="sky"){
+      elbow=[34,-36];hand=[65,-79];
     }else{
-      j[13+k]=mix(hip,ankle,.48);
-      j[13+k].x+=sign*(3+bounce*.9);
+      elbow=[24,35];hand=[-25,15];
     }
-    // Each move has its own arm line, including a seated routine.
-    let elbow=point(sign*32,30),wrist=point(sign*53,73);
-    if(move==="hip"){
-      elbow=point(sign*45,23);wrist=point(sign*13,57);
-    }else if(move==="sweep"){
-      elbow=point(side*32+sign*13,26);wrist=point(side*88-sign*19,11);
-    }else if(move==="reach" && active){
-      elbow=point(sign*36,-29);wrist=point(sign*67,-70);
-    }else if(move==="wing" && active){
-      elbow=point(sign*48,-9);wrist=point(sign*12,-29);
-    }else if((move==="knee" && !active) || (move==="step" && active)){
-      elbow=point(sign*43,5);wrist=point(sign*52,-43);
-    }else if(move==="lean" || move==="step"){
-      elbow=point(sign*43,8);wrist=point(sign*85,-4);
-    }else if(move==="knee" || move==="reach"){
-      elbow=point(sign*46,24);wrist=point(sign*18,54);
+    const root=([x,y])=>point(shoulder.x+sign*x,shoulder.y+y);
+    j[7+k]=mix(root([21,40]),root(elbow),a);
+    j[9+k]=mix(root([32,87]),root(hand),a);
+    if(!seated){
+      j[15+k].x+=sign*a*(move==="open" || move==="sky"?23:5);
+      j[11+k].y+=bounce*.5;
+      j[13+k]=mix(j[11+k],j[15+k],.48);
+      j[13+k].x+=sign*(5+bounce*.5);
     }
-    j[7+k]=mix(point(arm.x+sign*20,arm.y+40),point(arm.x+elbow.x,arm.y+elbow.y),a);
-    j[9+k]=mix(point(arm.x+sign*30,arm.y+87),point(arm.x+wrist.x,arm.y+wrist.y),a);
+  }
+  return j;
+}
+// Hold the pose after a correct key. Fade between the same poses as the
+// demonstrator, keeping the last completed gesture until the next input.
+export function dancePose(index,t,center,seated){
+  const cue=danceCue(index);
+  const j=danceRig(cue.move,cue.side,1,center,seated,t);
+  if(t<.24){
+    const last=danceCue(index-1);
+    const from=danceRig(last.move,last.side,index?1:0,center,seated);
+    const amount=Math.sin(Math.max(0,t)/.24*Math.PI/2);
+    for(const k of ids)j[k]=mix(from[k],j[k],amount);
   }
   return j;
 }

@@ -68,6 +68,7 @@ export class Vision {
         if(data.type==="error"){this.failed(data.message);return;}
         if(data.type==="ready"){
           this.watch(gen);
+          this.courtWidth=data.courtWidth||0;this.courtHeight=data.courtHeight||0;
           this.focusWidth=data.focusWidth||0;
           this.focusHeight=data.focusHeight||0;
           this.width=data.width||640;
@@ -76,12 +77,14 @@ export class Vision {
           this.status("참가자 한 분만 오른손을 들어 주세요.");
         }else if(data.type==="overview" && data.frameId===this.sequence){
           this.focusWidth=this.focusHeight=0;this.target=null;
+        }else if(data.type==="courtFallback" && data.frameId===this.sequence){
+          this.courtWidth=this.courtHeight=0;this.target=null;
         }else if(data.type==="fallback"){
           this.bitmap=false;
         }else if(data.type==="frame" && data.frameId===this.sequence){
           this.watch(gen);
           // A switch between upper-body and full-body may race one prediction.
-          if(this.sentSeated!==this.seated){this.capture(gen);return;}
+          if(this.sentSeated!==this.seated || (this.boxes && !this.target?.court)){this.capture(gen);return;}
           const people=data.people.map(x=>unpack(x,this.box));
           this.target=this.result(people,data.ms,performance.now()-this.captureTime,this.captureTime);
         }else return;
@@ -137,11 +140,22 @@ export class Vision {
     // gesture prevent a room check or allow the previous player to persist.
     const joints=this.target?.person.j;
     const resting=joints && joints[9].y>joints[5].y+.012 && joints[10].y>joints[6].y+.012;
-    const canFocus=this.focusWidth && this.focusHeight && this.target &&
+    // Court mode never crops out a turning participant. After three small
+    // scans or 280 ms get a fresh pose. Gifts require actual wrist samples.
+    const court=this.target?.court;
+    this.boxes=!!(court && this.courtWidth && this.courtHeight && court.region &&
+      !court.hands && this.boxFrames<3 && this.captureTime-this.poseTime<280);
+    if(this.boxes)this.boxFrames++;
+    else{this.boxFrames=0;this.poseTime=this.captureTime;}
+    // Once a real pose confirms both arms during a gift, use the fast
+    // wrist crop until a hand approaches its edge or a room scan is due.
+    const allowCrop=!court || (court.hands && !this.target.person.estimated);
+    const canFocus=allowCrop && this.focusWidth && this.focusHeight && this.target &&
       this.focusFrames<(resting?22:26) && this.captureTime-this.lastOverview<900;
     const crop=canFocus && playerBox(this.target,this.aspect,this.focusWidth,this.focusHeight);
     this.focused=!!crop;
-    const width=crop?this.focusWidth:this.width,height=crop?this.focusHeight:this.height;
+    const width=this.boxes?this.courtWidth:crop?this.focusWidth:this.width;
+    const height=this.boxes?this.courtHeight:crop?this.focusHeight:this.height;
     if(crop){
       this.box=crop;this.focusFrames++;
     }else{
@@ -151,7 +165,7 @@ export class Vision {
       this.lastOverview=this.captureTime;this.focusFrames=0;
     }
     this.sentSeated=this.seated;
-    const message={type:"predict",box:this.box,frameId:++this.sequence,focused:this.focused,seated:this.sentSeated};
+    const message={type:"predict",box:this.box,frameId:++this.sequence,focused:this.focused,seated:this.sentSeated,boxes:this.boxes,region:court?.region};
     if(this.bitmap){
       let bitmap;
       try{
@@ -166,7 +180,7 @@ export class Vision {
       }
     }
     try{
-      const key=this.focused?"focusCtx":"ctx";
+      const key=this.boxes?"courtCtx":this.focused?"focusCtx":"ctx";
       if(!this[key]){
         const surface=document.createElement("canvas");
         surface.width=width;surface.height=height;
@@ -191,7 +205,9 @@ export class Vision {
     this.video.srcObject=null;
     this.mediaTime=null;
     this.frames=null;
-    this.ctx=this.focusCtx=null;
+    this.ctx=this.focusCtx=this.courtCtx=null;
+    this.boxes=false;this.boxFrames=0;this.poseTime=0;
+    this.courtWidth=this.courtHeight=0;
     this.focusWidth=this.focusHeight=0;this.focused=false;this.target=null;
   }
 }

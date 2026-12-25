@@ -46,6 +46,43 @@ function cost(p,anchor,last,predicted,dt,confirm){
   return .49*drift+.34*motion+1.2*Math.abs(Math.log(ratio))+.3*Math.abs(Math.log(width))+5*(diff??0);
 }
 
+// In the palace a body turn compresses the shoulders and can hide both
+// wrists. Only a continuous, single-player track may use simpler geometry.
+// Never use this path for enrolment, recovery, hand selection or dance.
+export function shirtRegion(p,aspect){
+  const {box,j}=p;
+  if(!box || !visibleTorso(j) || !(box.h>.12))return null;
+  const b=baseline(j);
+  return {neck:(b.shoulder.y-box.y)/box.h,waist:(b.hip.y-box.y)/box.h,
+    half:clamp(b.width*aspect/(2*box.h),.08,.26)};
+}
+function courtMatch(p,last,anchor,dt){
+  const profileOK=visibleTorso(p.j);
+  const diff=clothingDistance(anchor.colors,p.colors);
+  if(diff===null || diff>.18)return null;
+  const a=last.box,b=p.box;
+  if(b && (p.score<.40 || b.x<0 || b.x>1 || b.y<0 || b.y>1))return null;
+  if(a && b && (b.h/a.h<.60 || b.h/a.h>1.64 || Math.abs(b.y-a.y)>a.h*.34 ||
+      Math.abs(b.x-a.x)>anchor.width*Math.min(1.18,.46+dt*.0035)))return null;
+  if(!profileOK && !(a && b))return null;
+  const dx=profileOK?p.center.x-last.center.x:b.x-a.x;
+  const dy=profileOK?p.center.y-last.center.y:0;
+  if(Math.abs(dx)>anchor.width*Math.min(1.15,.46+dt*.0035) || Math.abs(dy)>.54*anchor.height)return null;
+  if(profileOK){
+    const h=baseline(p.j).height/anchor.height;
+    if(h<.68 || h>1.42)return null;
+  }
+  // Retain a stable, forward-facing rig for the in-between frames. Side-on
+  // estimates can swap left/right joints. They never count as a real catch.
+  const j=last.j.map(v=>({...v,x:v.x+dx,y:v.y+dy}));
+  if(profileOK){
+    const sh=mix(p.j[5],p.j[6],.5),prev=mix(j[5],j[6],.5);
+    const lean=clamp(sh.x-prev.x,-.48*anchor.width,.48*anchor.width);
+    for(let i=0;i<11;i++)j[i].x+=lean;
+  }
+  return {...p,j,center:mix(j[11],j[12],.5),estimated:true};
+}
+
 export class PlayerLock {
   constructor(seated=false){
     this.seated=seated;
@@ -109,13 +146,25 @@ export class PlayerLock {
     this.last=p;
     this.lastSeen=now;
   }
-  update(people,now,torsoOnly=false){
+  update(people,now,torsoOnly=false,court=false,boxes=false){
     const window=this.observeFrame(now);
     const ready=people.filter(p=>torsoOnly?visibleTorso(p.j):valid(p.j,this.seated));
+    if(court && this.locked && !this.needConfirmation && this.lostAt===null &&
+        people.length===1 && !this.others.length && now-this.lastSeen<=window){
+      const p=people[0];
+      const turned=visibleTorso(p.j) && (p.j[6].x-p.j[5].x)<this.anchor.width*.55;
+      if(!ready.length || turned){
+        const tracked=courtMatch(p,this.last,this.anchor,now-this.lastSeen);
+        if(tracked)ready.splice(0,ready.length,tracked);
+      }
+    }
+    // A rejected low-resolution scan is inconclusive. Force a full check on
+    // the next frame, without refreshing the timeout or accepting any input.
+    if(boxes && (ready.length!==1 || !ready[0].estimated))return {phase:"check"};
     // Bridge a single person's brief limb occlusion only after a full-body match.
     // Never relax identity, enrolment or recovery, or carry a partial pose forward.
     let partial=false;
-    if(!torsoOnly && this.locked && this.lastFull!==null && now-this.lastFull<=220 &&
+    if(!court && !torsoOnly && this.locked && this.lastFull!==null && now-this.lastFull<=220 &&
        !this.needConfirmation && this.lostAt===null && !this.others.length &&
        !ready.length && people.length===1 && visibleTorso(people[0].j)){
       const p=people[0];
@@ -198,6 +247,7 @@ export class PlayerLock {
       this.recovery=null;
     }
     this.remember(person,now,ready);
+    if(person.estimated)partial=true;
     if(!partial)this.lastFull=torsoOnly?null:now;
     return {phase:"locked",person,partial};
   }

@@ -1,7 +1,7 @@
 import {Journey,chapters,clamp,danceCue,phaseAt,waves} from "./engine.js";
 import {Settings} from "./settings.js";
 import {DancePlayer} from "./music.js";
-import {Character,rig,danceRig,DodgeMotion,CourtPosition} from "./character.js";
+import {Character,rig,dancePose,DodgeMotion,CourtPosition} from "./character.js";
 import {Drama,Soundtrack,Intermission,scenes} from "./drama.js";
 import {drawIntro} from "./cinema.js";
 import {Scene} from "./scene.js";
@@ -9,7 +9,7 @@ import {QuizReader} from "./narration.js";
 import {Finale} from "./finale.js";
 import {actions,baseline,rightRaised,PoseMotion,valid} from "./pose.js";
 import {Vision} from "./camera.js";
-import {PlayerLock} from "./tracking.js";
+import {PlayerLock,shirtRegion} from "./tracking.js";
 
 const $=id=>document.getElementById(id);
 const drama=new Drama(),score=new Soundtrack(),countdown=new Intermission();
@@ -22,7 +22,7 @@ let mode="key",screen="home",dialog="",scene,prev=performance.now(),rendered="",
 let lastGood=0,stats=null,sample=0,missing=false,sound=true,audio=null,toastUntil=0,winDelay=0;
 const vision=new Vision($("video"),onPeople,visionStatus);
 const settings=new Settings(home);
-let sessionTracks=[],trackInfo="",cameraError="";
+let sessionTracks=[],trackInfo="",cameraError="",region=null;
 const music=new DancePlayer(info=>{trackInfo=info;});
 const loadImage=src=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error("그림 파일을 열 수 없습니다. "+src));i.src=src;});
 function tone(f,d=.12,delay=0){
@@ -82,7 +82,7 @@ function home(){
   $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
   $("calStats").textContent="";stats=null;
   vision.stop();screen="home";mode="key";winDelay=0;game.begin();base=null;live=null;tracker=null;court.x=0;missing=false;
-  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3.6";
+  closePanel();$("home").hidden=false;$("playarea").hidden=true;$("pause").hidden=true;$("headinfo").textContent="크리스마스 부스 · v3.7";
   $("footerLeft").textContent="영적 황제, 다윗";$("footerRight").textContent="세계로교회 크리스마스";$("toast").textContent="";
 }
 function newSession(){
@@ -144,12 +144,12 @@ function visionStatus(msg,error=false){
   }
 }
 function resetTracking(){
-  vision.target=null;
+  vision.target=null;region=null;
   vision.seated=$("seated").checked;
   tracker=new PlayerLock(vision.seated);
   base=null;live=null;lastGood=0;missing=false;
   sample=0;
-  stats={frames:0,detected:0,strict:0,accepted:0,recent:[]};
+  stats={frames:0,poses:0,detected:0,strict:0,accepted:0,recent:[]};
   $("calfill").style.width="0%";
   $("calStats").textContent="";
   $("guide").getContext("2d").clearRect(0,0,$("guide").width,$("guide").height);
@@ -175,20 +175,24 @@ async function setupCamera(retain=false,reuse=false){
 function reportFrame(people,person,ms,latency){
   stats.frames++;
   if(people.length)stats.detected++;
-  if(person && valid(person.j,tracker.seated,true))stats.strict++;
-  if(person && valid(person.j,tracker.seated))stats.accepted++;
+  // Estimated joints are for drawing only. Never report them as measured.
+  if(!vision.boxes){
+    stats.poses++;
+    if(person && !person.estimated && valid(person.j,tracker.seated,true))stats.strict++;
+    if(person && !person.estimated && valid(person.j,tracker.seated))stats.accepted++;
+  }
   // Include room reviews. Only timings are retained and reset on re-selection.
   const recent=stats.recent;
   if(screen==="play" && !dialog && Number.isFinite(ms)){
     recent.push(ms);
     if(recent.length>120)recent.shift();
   }
-  const pct=n=>Math.round(n/stats.frames*100)+"%";
+  const pct=(n,total=stats.poses)=>Math.round(n/Math.max(1,total)*100)+"%";
   const now=performance.now();
   if(stats.updated && now-stats.updated<250)return;
   stats.updated=now;
-  const report=stats.frames+"프레임　검출 "+pct(stats.detected)+"　자세 "+pct(stats.accepted);
-  const region=vision.focused?"참가자 "+vision.focusWidth+"×"+vision.focusHeight:"전체 "+vision.width+"×"+vision.height;
+  const report=stats.frames+"프레임　검출 "+pct(stats.detected,stats.frames)+"　자세 "+pct(stats.accepted);
+  const region=vision.boxes?"사람 위치 "+vision.courtWidth+"×"+vision.courtHeight:vision.focused?"참가자 "+vision.focusWidth+"×"+vision.focusHeight:"전체 "+vision.width+"×"+vision.height;
   const timing=region+"　추론 "+Math.round(ms)+" ms · 캡처부터 결과 "+Math.round(latency)+" ms";
   if(screen==="cal")$("calStats").textContent=report+"　"+timing;
   let history="";
@@ -205,7 +209,10 @@ function onPeople(people,ms,latency,capturedAt){
   if(!tracker || mode!=="cam" || screen==="home" || document.hidden || dialog==="lost" || missing==="confirm")return;
   const now=performance.now();
   if(screen==="play" && now-lastGood>1500){missing="confirm";return;}
-  const frame=tracker.update(people,capturedAt,game.stage===0);
+  const court=game.stage===1 && screen==="play" && game.status==="play";
+  if(vision.boxes && (!court || dialog))return;
+  const frame=tracker.update(people,capturedAt,game.stage!==1,court,vision.boxes);
+  if(frame.phase==="check"){reportFrame(people,null,ms,latency);return;}
   if(screen==="play" && tracker.needConfirmation){missing="confirm";return;}
   const {person,phase,progress}=frame;
   const candidate=person??people.find(p=>rightRaised(p.j))??people[0];
@@ -239,6 +246,14 @@ function onPeople(people,ms,latency,capturedAt){
     if(game.stage!==0)game.resetInput();
     note("다시 인식했어요. 계속해 주세요.");
   }
+  if(court){
+    if(!frame.partial)region=shirtRegion(person,vision.aspect);
+    // On a missed pose or a nearby player keep full-frame identity checks.
+    if(dialog || people.length!==1 || !region)return;
+    return {person,base,seated:tracker.seated,court:{region,hands:!!game.gift}};
+  }
+  // The wide arm span and quick V can leave the small crop between frames.
+  if(game.stage===2 && danceCue(game.beats).fullFrame)return;
   // The camera may narrow its view only after the game confirms one identity.
   if(!dialog && people.length===1 && !frame.partial &&
       person.j[9].c>=.5 && person.j[10].c>=.5)return {person,base,seated:tracker.seated};
@@ -353,8 +368,8 @@ function updateHud(){
     $("hint").textContent=mode==="cam"?(game.seated?"상체를 왼쪽이나 오른쪽으로 기울이세요. 요나단의 하트는 손으로 받으세요.":"발을 옮기거나 몸을 기울이세요. 요나단의 하트는 손으로 받으세요."):"← → 이동　·　A 또는 D로 해당 손 들기　·　하트 주머니를 손에 닿게 하세요.";
   }else{
     $("reference").textContent="다윗성　·　사무엘하 6장　|　"+(game.elapsed>=20?"추가 시간 ":"남은 시간 ")+Math.max(0,Math.ceil((game.elapsed>=20?30:20)-game.elapsed))+"초　·　"+(sound?trackInfo:"소리 꺼짐");
-    const cue=danceCue(game.beats,game.seated);
-    $("prompt").textContent=game.beats===8?"여덟 박 완성!":cue.direction+" "+cue.name+"　"+(cue.side===-1?"←":"→");
+    const cue=danceCue(game.beats);
+    $("prompt").textContent=game.beats===8?"여덟 박 완성!":cue.count+"박　"+cue.name+(mode==="key"?(cue.side===-1?"　←":"　→"):"");
     $("hint").textContent=mode==="cam"?cue.hint:"시범 다윗을 따라 "+(cue.side<0?"왼쪽 ←":"오른쪽 →")+" 방향키를 누르세요.";
     const meter=$("beatbar");if(!meter.children.length)for(let i=0;i<8;i++)meter.append(document.createElement("i"));
     [...meter.children].forEach((e,i)=>e.classList.toggle("on",i<game.beats));
@@ -427,7 +442,7 @@ function stepStatus(now){
   if(game.status==="between"){
     const next=game.stage+1;
     const instruction=next===1?"말씀 "+game.score+"문제 정답 · 하트 "+game.life+"개\n30초간 줄무늬를 피하고 하트를 손으로 받으세요.\n"+(mode==="key"?"← → 이동　·　A 왼손　·　D 오른손":game.seated?"상체를 좌우로 기울여 보세요.":"양옆에 움직일 공간을 확인하세요."):
-      "30초 통과! 오른쪽 시범을 따라 왼쪽부터 총 8박을 채우세요.\n"+(mode==="key"?"← → 방향키를 번갈아 누르세요.":"금색 원으로 표시한 곳을 움직여 보세요.")+"\n음악은 화면 위 소리 버튼으로 켜고 끌 수 있어요.";
+      "30초 통과! 첫 동작은 왼손 인사! 시범 다윗과 8박을 채워요.\n"+(mode==="key"?"← → 방향키를 번갈아 누르세요.":"다리를 움직일 필요 없이 금색 원에 맞춰 손을 들어요.")+"\n음악은 화면 위 소리 버튼으로 켜고 끌 수 있어요.";
     countdown.reset();
     panel("between","다음 장면　/　0"+(next+1),chapters[next],instruction,
       [["바로 시작",()=>startStage(),"primary"],["잠시 멈춤",toggleCountdown],["다음 참가자",home,"textbtn"]]);
@@ -482,11 +497,13 @@ function step(now){
       input.seated=game.seated;
       if(game.stage===1)input.move=court.step(dt,0,input.dodge??court.x);
       input.frame=sample;
-      if(live?.partial){input.moves={};input.partial=true;}
+      if(live?.partial){input.gesture=null;input.partial=true;}
     }
-    const j=game.stage===2 && mode==="key" && input.dance
-      ? danceRig(danceCue(game.beats).move,input.dance,1,372)
-      : rig(game.stage,input.move,pose,vision.aspect||1,game.seated,input,game.score);
+    let j;
+    if(game.stage===2 && mode==="key" && (game.beatHold || game.beats)){
+      j=game.beatHold ? dancePose(game.beats,game.beatHold,372,false)
+        : dancePose(game.beats-1,.14+game.elapsed-game.lastBeat,372,false);
+    }else j=rig(game.stage,input.move,pose,vision.aspect||1,game.seated,input,game.score);
     if(game.stage===1)strideMotion.apply(j,dt,input,!!pose);
     const practicing=game.practice;
     const question=game.stage===0 && !practicing && !game.feedback && game.status==="play" && sound

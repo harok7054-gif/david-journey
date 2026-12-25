@@ -56,7 +56,7 @@ test("13 joints alone can register, steer, dance and remain in the seated camera
   const moved=upper(.55);
   for(const i of [5,6])moved[i].x+=.025;
   const a=actions(moved,base,true);
-  assert.equal(a.moves.lean,1);assert.equal(a.moves.reach,1);
+  assert.equal(a.gesture,"helloR");assert.equal(a.hand,1);
   assert.ok(Math.abs(a.dodge-.7*a.move)<1e-6);
   for(const stage of [0,1,2]){
     const skeleton=rig(stage,0,moved,1.5,true,a);
